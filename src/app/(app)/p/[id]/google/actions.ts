@@ -11,6 +11,7 @@ import {
   dnsInfo,
   type VerifyMethod,
 } from "@/lib/google-connect";
+import { checkGa4Tag, MEASUREMENT_ID } from "@/lib/ga4-setup";
 
 function back(pid: number, q: Record<string, string>): never {
   revalidatePath(`/p/${pid}`, "layout");
@@ -104,4 +105,26 @@ export async function finishVerification(fd: FormData) {
       ? ` Chưa thêm được chủ sở hữu: ${result.ownerError}`
       : "";
   back(pid, { ok: `Đã tạo và kết nối Search Console (${result.property}).${ownerNote} Dữ liệu có thể cần 1 đến 2 ngày mới hiện đủ.` });
+}
+
+function backGa4(pid: number, q: Record<string, string>): never {
+  revalidatePath(`/p/${pid}`, "layout");
+  redirect(`/p/${pid}/google?${new URLSearchParams({ ga: "new", ...q })}#ga4`);
+}
+
+/** Lưu Measurement ID và/hoặc kiểm tra mã trên website. */
+export async function ga4Tag(fd: FormData) {
+  const pid = Number(fd.get("pid"));
+  const id = String(fd.get("measurement_id") ?? "").trim().toUpperCase();
+  const site = String(fd.get("site") ?? "");
+  const keep: Record<string, string> = site ? { site } : {};
+  if (id && !MEASUREMENT_ID.test(id)) backGa4(pid, { ...keep, err: "Measurement ID phải có dạng G-XXXXXXXXXX (lấy ở GA4 → Quản trị → Luồng dữ liệu)." });
+  const [p] = await sql`select domain, ga4_measurement_id from projects where id = ${pid}`;
+  if (id !== (p.ga4_measurement_id ?? "")) await sql`update projects set ga4_measurement_id = ${id || null}, ga4_tag_check = null where id = ${pid}`;
+  if (fd.get("intent") === "check") {
+    const result = await checkGa4Tag(p.domain, id || null);
+    await sql`update projects set ga4_tag_check = ${sql.json(result)} where id = ${pid}`;
+    backGa4(pid, keep);
+  }
+  backGa4(pid, { ...keep, ok: id ? `Đã lưu mã ${id}.` : "Đã xóa mã." });
 }

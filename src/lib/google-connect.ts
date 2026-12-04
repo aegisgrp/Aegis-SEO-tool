@@ -59,7 +59,13 @@ export function matchGsc(sites: GscSite[], host: string): GscSite | null {
 
 // ---------- GA4 ----------
 
-export type Ga4Property = { propertyId: string; displayName: string; account: string; hosts: string[] };
+export type Ga4Property = { propertyId: string; displayName: string; account: string; hosts: string[]; measurementIds: string[] };
+
+/** Measurement ID (G-...) của các web stream thuộc một property. */
+export async function ga4MeasurementIds(propertyId: string): Promise<string[]> {
+  const s = await gcall(`https://analyticsadmin.googleapis.com/v1beta/properties/${propertyId}/dataStreams`, { op: "ga4.dataStreams" });
+  return (s.dataStreams ?? []).map((d: any) => d.webStreamData?.measurementId).filter(Boolean);
+}
 
 /** Liệt kê các property GA4 service account xem được, kèm tên miền của web stream. Cần Analytics Admin API. */
 export async function listGa4Properties(): Promise<Ga4Property[]> {
@@ -69,7 +75,7 @@ export async function listGa4Properties(): Promise<Ga4Property[]> {
     const j = await gcall(`https://analyticsadmin.googleapis.com/v1beta/accountSummaries?pageSize=200${pageToken ? `&pageToken=${pageToken}` : ""}`, { op: "ga4.accountSummaries" });
     for (const a of j.accountSummaries ?? []) {
       for (const p of a.propertySummaries ?? []) {
-        out.push({ propertyId: String(p.property).replace("properties/", ""), displayName: p.displayName, account: a.displayName, hosts: [] });
+        out.push({ propertyId: String(p.property).replace("properties/", ""), displayName: p.displayName, account: a.displayName, hosts: [], measurementIds: [] });
       }
     }
     pageToken = j.nextPageToken ?? "";
@@ -79,6 +85,7 @@ export async function listGa4Properties(): Promise<Ga4Property[]> {
       try {
         const s = await gcall(`https://analyticsadmin.googleapis.com/v1beta/properties/${p.propertyId}/dataStreams`, { op: "ga4.dataStreams" });
         p.hosts = (s.dataStreams ?? []).map((d: any) => d.webStreamData?.defaultUri).filter(Boolean).map(siteHost);
+        p.measurementIds = (s.dataStreams ?? []).map((d: any) => d.webStreamData?.measurementId).filter(Boolean);
       } catch {
         /* bỏ qua property không đọc được stream */
       }

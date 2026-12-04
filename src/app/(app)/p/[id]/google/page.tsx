@@ -16,11 +16,13 @@ import {
   enableApiUrl,
   type GscSite,
   type Ga4Property,
+  ga4MeasurementIds,
 } from "@/lib/google-connect";
+import { SITE_KINDS, detectSiteKind, devMessage, type SiteKind, type TagCheck } from "@/lib/ga4-setup";
 import { PageHead, Card, Badge, NeedsSetup } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
 import { CopyButton } from "@/components/CopyButton";
-import { useGscProperty, useGa4Property, disconnectGoogle, startVerification, cancelVerification, finishVerification } from "./actions";
+import { useGscProperty, useGa4Property, disconnectGoogle, startVerification, cancelVerification, finishVerification, ga4Tag } from "./actions";
 
 type Tab = "share" | "create";
 
@@ -73,14 +75,16 @@ Nếu website dùng WordPress có plugin Yoast SEO hoặc Rank Math: vào phần
 
 const metaContent = (tag: string) => tag.match(/content="([^"]+)"/)?.[1] ?? tag;
 
-export default async function GoogleConnect({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string; enable?: string; tab?: string }> }) {
+export default async function GoogleConnect({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string; enable?: string; tab?: string; ga?: string; site?: string }> }) {
   const { id } = await params;
   const q = await searchParams;
   const p = await getProject(id);
   const host = siteHost(p.domain);
   const sa = serviceAccountEmail();
   const tab: Tab = q.tab === "create" ? "create" : "share";
-  const [extra] = await sql`select google_verify from projects where id = ${p.id}`;
+  const [extra] = await sql`select google_verify, ga4_measurement_id, ga4_tag_check from projects where id = ${p.id}`;
+  const gaNew = q.ga === "new";
+  const tagCheck = extra?.ga4_tag_check as TagCheck | null;
   const verify = extra?.google_verify as { method: "DNS_TXT" | "META"; token: string; at: string } | null;
 
   if (!features.google || !sa) {
@@ -119,6 +123,21 @@ export default async function GoogleConnect({ params, searchParams }: { params: 
     verifyLive = r ? r.body.includes(metaContent(verify.token)) : false;
   }
 
+  // Phần gắn mã: hiện ở tab tạo mới và khi đã kết nối GA4
+  const showInstall = gaNew || Boolean(p.ga4_property);
+  let measurementId: string = extra?.ga4_measurement_id ?? "";
+  let detected: SiteKind = "other";
+  if (showInstall) {
+    const [ids, home] = await Promise.all([
+      p.ga4_property ? ga4MeasurementIds(p.ga4_property).catch(() => [] as string[]) : Promise.resolve(ga4Found?.measurementIds ?? []),
+      fetchUrl(p.domain, { maxBytes: 600000, timeoutMs: 15000 }).catch(() => null),
+    ]);
+    measurementId = measurementId || ids[0] || "";
+    if (home) detected = detectSiteKind(home.body);
+  }
+  const siteKind: SiteKind = SITE_KINDS.some((k) => k.id === q.site) ? (q.site as SiteKind) : detected;
+  const tagOk = tagCheck?.status === "ok";
+
   const hidden = <input type="hidden" name="pid" value={p.id} />;
 
   return (
@@ -126,7 +145,7 @@ export default async function GoogleConnect({ params, searchParams }: { params: 
       <PageHead
         title="Kết nối Google"
         sub={`Search Console và GA4 cho ${host}`}
-        actions={<Link className="btn" href={`/p/${p.id}/google${tab === "create" ? "?tab=create" : ""}`}>Kiểm tra lại</Link>}
+        actions={<Link className="btn" href={`/p/${p.id}/google?${new URLSearchParams({ ...(tab === "create" ? { tab } : {}), ...(gaNew ? { ga: "new" } : {}) })}`}>Kiểm tra lại</Link>}
       />
       {q.ok && <div className="notice good mb">{q.ok}</div>}
       {q.err && (
@@ -146,7 +165,7 @@ export default async function GoogleConnect({ params, searchParams }: { params: 
           <p className="small faint">Lượt hiển thị, lượt nhấp, truy vấn, tình trạng index. Nguồn dữ liệu quan trọng nhất.</p>
         </div>
         <div className="card">
-          <div className="row between"><strong>Google Analytics 4</strong>{p.ga4_property ? <Badge tone="good">Đã kết nối</Badge> : noTag ? <Badge tone="bad">Site chưa gắn GA4</Badge> : <Badge tone="warn">Chưa kết nối</Badge>}</div>
+          <div className="row between"><strong>Google Analytics 4</strong>{p.ga4_property ? <Badge tone="good">Đã kết nối</Badge> : noTag && !tagOk ? <Badge tone="bad">Site chưa gắn GA4</Badge> : <Badge tone="warn">Chưa kết nối</Badge>}</div>
           <p className="small faint">Lượt truy cập tự nhiên và chuyển đổi (form, gọi điện).</p>
         </div>
       </div>
@@ -287,6 +306,7 @@ export default async function GoogleConnect({ params, searchParams }: { params: 
       </Card>
 
       {/* ---------------- GA4 ---------------- */}
+      <div id="ga4" />
       <Card title="2. Google Analytics 4" className="mt">
         {p.ga4_property ? (
           <div className="stack">
@@ -295,10 +315,10 @@ export default async function GoogleConnect({ params, searchParams }: { params: 
           </div>
         ) : (
           <div className="stack">
-            {noTag && (
+            {noTag && !tagOk && (
               <div className="notice bad">
                 <strong>Website chưa gắn GA4.</strong> Audit gần nhất thấy {miss.n}/{run.pages_crawled} trang không có mã GA4 hoặc Google Tag Manager
-                {otherTools.length > 0 && <> (chỉ có {otherTools.join(", ")})</>}. Cần gắn GA4 trước, việc này đã nằm trong <Link href={`/p/${p.id}/roadmap`}>Roadmap</Link>. Gắn xong thì làm các bước dưới đây.
+                {otherTools.length > 0 && <> (chỉ có {otherTools.join(", ")})</>}. Việc gắn GA4 đã nằm trong <Link href={`/p/${p.id}/roadmap`}>Roadmap</Link>. Khách chưa có GA4 thì chọn cách 2.
               </div>
             )}
             {ga4Err && (
@@ -315,7 +335,12 @@ export default async function GoogleConnect({ params, searchParams }: { params: 
                 <SubmitButton pendingText="Đang kết nối...">Kết nối ngay</SubmitButton>
               </form>
             )}
-            {!ga4Found && (
+            <div className="tabs">
+              <Link href={`/p/${p.id}/google#ga4`} className={!gaNew ? "active" : ""}>Cách 1: khách đã có GA4</Link>
+              <Link href={`/p/${p.id}/google?ga=new#ga4`} className={gaNew ? "active" : ""}>Cách 2: tạo GA4 mới</Link>
+            </div>
+            {gaNew && <CreateSteps host={host} origin={new URL(p.domain).origin} sa={sa} name={p.name} found={Boolean(ga4Found)} />}
+            {!gaNew && !ga4Found && (
               <ol className="steps">
                 <li>
                   <strong>Gửi tin nhắn này cho khách</strong> (người quản lý Google Analytics).
@@ -348,6 +373,51 @@ export default async function GoogleConnect({ params, searchParams }: { params: 
         )}
       </Card>
 
+      {showInstall && (
+        <Card title="3. Gắn mã GA4 lên website" className="mt" actions={tagOk ? <Badge tone="good">Mã đang hoạt động</Badge> : undefined}>
+          <ol className="steps">
+            <li>
+              <strong>Measurement ID</strong> (dạng G-XXXXXXXXXX).{" "}
+              <span className="small faint">App tự điền khi đã được cấp quyền vào GA4. Chưa có thì chép ở GA4 → Quản trị → Luồng dữ liệu → Web.</span>
+              <form action={ga4Tag} className="row mt">
+                {hidden}<input type="hidden" name="site" value={siteKind} />
+                <input name="measurement_id" defaultValue={measurementId} placeholder="G-XXXXXXXXXX" style={{ width: 220 }} />
+                <button className="btn sm" type="submit" name="intent" value="save">Lưu mã</button>
+              </form>
+            </li>
+            <li>
+              <strong>Gửi hướng dẫn cho người làm web.</strong>{" "}
+              <span className="small faint">App đoán website thuộc loại: {SITE_KINDS.find((k) => k.id === detected)!.label}. Sai thì chọn lại.</span>
+              <div className="row mt">
+                {SITE_KINDS.map((k) => (
+                  <Link key={k.id} href={`/p/${p.id}/google?ga=new&site=${k.id}#ga4`} className={`btn sm ${k.id === siteKind ? "primary" : ""}`}>{k.label}</Link>
+                ))}
+              </div>
+              {measurementId ? (
+                <>
+                  <pre className="msg">{devMessage(siteKind, host, measurementId)}</pre>
+                  <CopyButton text={devMessage(siteKind, host, measurementId)} label="Sao chép tin nhắn" className="btn primary sm" />
+                </>
+              ) : (
+                <p className="small faint mt">Điền Measurement ID ở bước 1 để app soạn tin nhắn.</p>
+              )}
+            </li>
+            <li>
+              <strong>Họ báo xong thì bấm kiểm tra.</strong>{" "}
+              <span className="small faint">App mở website bằng trình duyệt thật, mất khoảng 15 giây. Lượt thử này không tính vào số liệu GA4.</span>
+              <form action={ga4Tag} className="mt">
+                {hidden}<input type="hidden" name="site" value={siteKind} /><input type="hidden" name="measurement_id" value={measurementId} /><input type="hidden" name="intent" value="check" />
+                <SubmitButton pendingText="Đang mở website...">Kiểm tra mã trên website</SubmitButton>
+              </form>
+              {tagCheck && <CheckResultBox c={tagCheck} />}
+            </li>
+            <li>
+              <strong>Chạy lại audit</strong> ở trang <Link href={`/p/${p.id}`}>Tổng quan</Link> để Roadmap tự đóng việc đã xong. Vài ngày sau, vào GA4 đánh dấu sự kiện gửi form hoặc bấm gọi là <strong>Key event</strong> để app đếm chuyển đổi.
+            </li>
+          </ol>
+        </Card>
+      )}
+
       <details className="mt small faint">
         <summary>Email kỹ thuật của app</summary>
         <p><code>{sa}</code> <CopyButton text={sa} label="Chép" /> Đây là tài khoản dịch vụ Google của Aegis, chỉ đọc số liệu, dùng chung cho mọi khách.</p>
@@ -369,5 +439,61 @@ function VerifyForm({ pid, ready }: { pid: number; ready: boolean }) {
         <SubmitButton pendingText="Đang xác minh với Google..." className={ready ? "btn primary" : "btn"}>Xác minh và tạo Search Console</SubmitButton>
       </div>
     </form>
+  );
+}
+
+function CreateSteps({ host, origin, sa, name, found }: { host: string; origin: string; sa: string; name: string; found: boolean }) {
+  return (
+    <ol className="steps">
+      <li>
+        <strong>Đăng nhập tài khoản chung của Aegis</strong> (mở cửa sổ ẩn danh để không nhầm Gmail cá nhân), vào{" "}
+        <a href="https://analytics.google.com" target="_blank" rel="noreferrer">analytics.google.com</a>.
+        <div className="small faint">Lần đầu bấm "Start measuring". Đã có tài khoản thì vào Admin → Create → Account. Mỗi khách một Account riêng.</div>
+      </li>
+      <li>
+        <strong>Điền theo bảng này</strong>, chấp nhận điều khoản của Google.
+        <table className="compact mt">
+          <tbody>
+            <tr><td>Account name</td><td><code>{name.replace(/\s*\(.*\)$/, "")}</code></td><td><CopyButton text={name.replace(/\s*\(.*\)$/, "")} /></td></tr>
+            <tr><td>Property name</td><td><code>{host}</code></td><td><CopyButton text={host} /></td></tr>
+            <tr><td>Time zone / Currency</td><td>Vietnam / Vietnamese Dong</td><td></td></tr>
+            <tr><td>Business objectives</td><td>Generate leads</td><td></td></tr>
+            <tr><td>Platform</td><td>Web, giữ Enhanced measurement bật</td><td></td></tr>
+            <tr><td>Website URL</td><td><code>{origin}</code></td><td><CopyButton text={origin} /></td></tr>
+            <tr><td>Stream name</td><td>Website</td><td></td></tr>
+          </tbody>
+        </table>
+      </li>
+      <li>
+        <strong>Cho khách làm chủ:</strong> Admin → Account access management → dấu + → thêm email Google của khách, vai trò <strong>Administrator</strong>.
+      </li>
+      <li>
+        <strong>Cho app quyền đọc:</strong> Admin → Property access management → dấu + → dán email dưới, bỏ chọn gửi email thông báo, vai trò <strong>Viewer</strong>.
+        <div className="row mt"><code className="wrap">{sa}</code><CopyButton text={sa} label="Chép email" /></div>
+      </li>
+      <li>
+        <strong>Bấm "Kiểm tra lại"</strong> ở góc trên, rồi bấm "Kết nối ngay".{" "}
+        {found ? <Badge tone="good">App đã thấy property</Badge> : <Badge tone="warn">App chưa thấy property</Badge>}
+      </li>
+    </ol>
+  );
+}
+
+function CheckResultBox({ c }: { c: TagCheck }) {
+  const when = new Date(c.at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+  const view: Record<TagCheck["status"], { tone: string; text: string }> = {
+    ok: { tone: "good", text: `Mã ${c.expected ?? c.sentIds[0]} đang gửi dữ liệu. Đã gắn đúng.` },
+    wrong_id: { tone: "bad", text: `Website đang gửi dữ liệu cho mã khác: ${c.sentIds.join(", ")}, không phải ${c.expected}. Hỏi người làm web, hoặc khách đã có GA4 cũ.` },
+    code_only: { tone: "warn", text: "Thấy mã trong trang nhưng chưa gửi dữ liệu. Thường do chờ khách bấm đồng ý cookie, hoặc mã gắn sai chỗ." },
+    missing: { tone: "bad", text: c.gtm.length ? `Chưa thấy GA4. Website có Tag Manager ${c.gtm.join(", ")} nhưng container chưa gửi GA4: kiểm tra đã bấm Publish chưa.` : "Chưa thấy GA4 trên trang chủ. Người làm web có thể chưa đưa bản mới lên." },
+    error: { tone: "bad", text: `Không kiểm tra được: ${c.error}` },
+  };
+  return (
+    <div className={`notice ${view[c.status].tone} mt`}>
+      {view[c.status].text}
+      {c.status === "ok" && c.pageViews > 1 && <div><strong>Cảnh báo:</strong> một lần tải trang gửi {c.pageViews} lượt xem. Có thể mã bị gắn hai nơi, số liệu sẽ đếm đôi.</div>}
+      {c.status === "ok" && c.sentIds.length > 1 && <div className="small">Trang còn gửi cho mã khác: {c.sentIds.filter((x) => x !== (c.expected ?? c.sentIds[0])).join(", ")}.</div>}
+      <div className="small faint">Kiểm tra lúc {when}</div>
+    </div>
   );
 }

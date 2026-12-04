@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["postgres", "cheerio"],
+  serverExternalPackages: ["postgres", "cheerio", "playwright"],
   experimental: { serverActions: { bodySizeLimit: "5mb" } },
 };
 
