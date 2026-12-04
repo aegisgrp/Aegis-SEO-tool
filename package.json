@@ -1,0 +1,35 @@
+{
+  "name": "seo-workbench",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -p 3100",
+    "build": "next build",
+    "start": "next start -p 3100",
+    "worker": "tsx worker/index.ts",
+    "worker:dev": "tsx watch --clear-screen=false worker/index.ts",
+    "db:up": "docker compose up -d db",
+    "setup": "docker compose up -d db && tsx scripts/migrate.ts",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/lib/checks/engine.test.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "cheerio": "^1.2.0",
+    "next": "^16.5.0",
+    "playwright": "^1.65.2",
+    "postgres": "^4.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

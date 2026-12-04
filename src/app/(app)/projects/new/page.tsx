@@ -1,0 +1,42 @@
+import { PageHead, Card } from "@/components/ui";
+import { SubmitButton } from "@/components/SubmitButton";
+import { MARKETS } from "@/lib/connectors/dataforseo";
+import { createProject } from "../../actions";
+
+export default function NewProject() {
+  return (
+    <>
+      <PageHead title="Tạo project" crumbs={[{ href: "/", label: "Project" }]} sub="Domain, thị trường đo và đối thủ. Có thể sửa sau trong Cài đặt." />
+      <Card>
+        <form action={createProject} style={{ maxWidth: 640 }}>
+          <div className="grid grid-2">
+            <div className="field"><label>Tên project</label><input name="name" required placeholder="VietCham Singapore" /></div>
+            <div className="field"><label>Domain</label><input name="domain" required placeholder="https://example.com" /></div>
+          </div>
+          <div className="grid grid-3">
+            <div className="field">
+              <label>Thị trường đo</label>
+              <select name="market" defaultValue="0">
+                {MARKETS.map((m, i) => <option key={i} value={i}>{m.label}</option>)}
+              </select>
+            </div>
+            <div className="field">
+              <label>Thiết bị</label>
+              <select name="device" defaultValue="mobile"><option value="mobile">Mobile</option><option value="desktop">Desktop</option></select>
+            </div>
+            <div className="field"><label>Ngày bắt đầu hợp đồng</label><input type="date" name="start_date" defaultValue={new Date().toISOString().slice(0, 10)} /></div>
+          </div>
+          <div className="field">
+            <label>Đối thủ (mỗi dòng một domain)</label>
+            <textarea name="competitors" placeholder={"doithu1.com\ndoithu2.com"} />
+            <div className="help">3 đến 5 đối thủ. Dùng cho nghiên cứu từ khóa và so sánh SERP.</div>
+          </div>
+          <div className="field"><label>Tên thương hiệu trên báo cáo</label><input name="brand_name" placeholder="Để trống thì dùng tên project" /></div>
+          <div className="field row"><input type="checkbox" name="run_audit" id="ra" defaultChecked style={{ width: "auto" }} /><label htmlFor="ra" style={{ margin: 0 }}>Chạy audit ngay sau khi tạo</label></div>
+          <p className="small faint">KPI mặc định: tháng 4 (5% Top 5, 20% Top 10), tháng 6 (15%, 40%), tháng 8 (30%, 60%). Sửa trong Cài đặt.</p>
+          <SubmitButton>Tạo project</SubmitButton>
+        </form>
+      </Card>
+    </>
+  );
+}

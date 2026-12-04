@@ -1,0 +1,28 @@
+import type { Handler } from "../types";
+import type { JobType } from "@/lib/jobs";
+import { assignPhases } from "@/lib/roadmap";
+import { auditRun } from "./audit";
+import { keywordsExpand, keywordsMetrics, keywordsCluster, keywordsGscImport } from "./keywords";
+import { rankCheck } from "./rank";
+import { googleSync } from "./google";
+import { trendsScan } from "./trends";
+import { contentBrief, contentScore } from "./content";
+import { authorityBacklinks, authorityVerifyLinks } from "./authority";
+import { reportGenerate } from "./report";
+
+export const handlers: Record<JobType, Handler> = {
+  "audit.run": auditRun,
+  "keywords.expand": keywordsExpand,
+  "keywords.metrics": keywordsMetrics,
+  "keywords.cluster": keywordsCluster,
+  "keywords.gsc_import": keywordsGscImport,
+  "rank.check": rankCheck,
+  "google.sync": googleSync,
+  "trends.scan": trendsScan,
+  "content.brief": contentBrief,
+  "content.score": contentScore,
+  "authority.backlinks": authorityBacklinks,
+  "authority.verify_links": authorityVerifyLinks,
+  "report.generate": reportGenerate,
+  "roadmap.rebuild": async (job) => assignPhases(job.project_id!),
+};
