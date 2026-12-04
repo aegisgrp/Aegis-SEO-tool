@@ -21,6 +21,15 @@ export function serviceAccountEmail(): string | null {
   }
 }
 
+export function serviceAccountProjectId(): string | null {
+  if (!features.google) return null;
+  try {
+    return loadKey().project_id ?? null;
+  } catch {
+    return null;
+  }
+}
+
 async function accessToken(scope = GSC_GA4_SCOPE): Promise<string> {
   const hit = cached.get(scope);
   if (hit && hit.exp > Date.now() + 60_000) return hit.token;
@@ -58,17 +67,40 @@ export async function pageSpeedAuthHeaders(): Promise<Record<string, string> | n
   }
 }
 
-async function gapi(url: string, body?: unknown, projectId?: number, op = "google"): Promise<any> {
-  const token = await accessToken();
+/** Lỗi Google API kèm lý do và link bật API (nếu API chưa bật trong project). */
+export class GoogleApiError extends Error {
+  constructor(message: string, public status: number, public reason?: string, public activationUrl?: string) {
+    super(message);
+  }
+}
+
+export const SCOPES = {
+  read: GSC_GA4_SCOPE,
+  webmasters: "https://www.googleapis.com/auth/webmasters",
+  siteVerification: "https://www.googleapis.com/auth/siteverification",
+};
+
+/** Gọi Google API bằng service account. */
+export async function gcall(url: string, opts: { method?: string; body?: unknown; scope?: string; projectId?: number; op?: string } = {}): Promise<any> {
+  const token = await accessToken(opts.scope ?? GSC_GA4_SCOPE);
   const res = await fetch(url, {
-    method: body ? "POST" : "GET",
+    method: opts.method ?? (opts.body ? "POST" : "GET"),
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-    body: body ? JSON.stringify(body) : undefined,
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+    signal: AbortSignal.timeout(60000),
   });
   const j: any = await res.json().catch(() => ({}));
-  await recordUsage(projectId, "google", op, 0);
-  if (!res.ok) throw new Error(`Google API ${res.status}: ${j?.error?.message ?? "lỗi"}`);
+  await recordUsage(opts.projectId, "google", opts.op ?? "google", 0);
+  if (!res.ok) {
+    const info = (j?.error?.details ?? []).find((d: any) => d.reason);
+    const activationUrl = info?.metadata?.activationUrl ?? j?.error?.message?.match(/https:\/\/console\.developers\.google\.com\/\S+?(?=\s|$)/)?.[0];
+    throw new GoogleApiError(`Google API ${res.status}: ${j?.error?.message ?? "lỗi"}`, res.status, info?.reason ?? j?.error?.status, activationUrl);
+  }
   return j;
+}
+
+function gapi(url: string, body?: unknown, projectId?: number, op = "google"): Promise<any> {
+  return gcall(url, { body, projectId, op });
 }
 
 export type GscRow = { keys: string[]; clicks: number; impressions: number; ctr: number; position: number };

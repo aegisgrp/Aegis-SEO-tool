@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { sql } from "@/lib/db";
 import { getProject } from "@/lib/projects";
 import { features } from "@/lib/env";
@@ -47,9 +48,9 @@ export default async function Settings({ params, searchParams }: { params: Promi
           </Card>
 
           <div className="stack">
-            <Card title="Kết nối Google">
+            <Card title="Kết nối Google" actions={<Link className="btn sm primary" href={`/p/${p.id}/google`}>Hướng dẫn kết nối</Link>}>
               {sa ? (
-                <p className="small">Khách thêm email <code>{sa}</code> vào Search Console (quyền Restricted) và GA4 (quyền Viewer).</p>
+                <p className="small">Trang <Link href={`/p/${p.id}/google`}>Kết nối Google</Link> tự tìm property, soạn sẵn tin nhắn gửi khách và có thể tự tạo Search Console. Chỉ sửa tay hai ô dưới khi cần.</p>
               ) : (
                 <p className="small faint">Chưa cấu hình service account. Xem trang Kết nối dữ liệu.</p>
               )}

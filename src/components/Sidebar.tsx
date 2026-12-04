@@ -12,10 +12,11 @@ const MODULES = [
   { href: "/content", label: "Content Studio" },
   { href: "/authority", label: "Authority" },
   { href: "/reports", label: "Báo cáo" },
+  { href: "/google", label: "Kết nối Google" },
   { href: "/settings", label: "Cài đặt project" },
 ];
 
-export function Sidebar({ projects }: { projects: { id: number; name: string }[] }) {
+export function Sidebar({ projects, user }: { projects: { id: number; name: string }[]; user?: { name: string; email: string } | null }) {
   const path = usePathname();
   const router = useRouter();
   const m = path.match(/^\/p\/(\d+)/);
@@ -54,6 +55,13 @@ export function Sidebar({ projects }: { projects: { id: number; name: string }[]
       <Link href="/jobs" className={path.startsWith("/jobs") ? "active" : ""}>Hàng đợi job</Link>
       <Link href="/usage" className={path.startsWith("/usage") ? "active" : ""}>Chi phí API</Link>
       <Link href="/setup" className={path.startsWith("/setup") ? "active" : ""}>Kết nối dữ liệu</Link>
+      <Link href="/users" className={path.startsWith("/users") ? "active" : ""}>Người dùng</Link>
+      {user && (
+        <form method="post" action="/api/auth/logout" className="user">
+          <div>{user.name}</div>
+          <button type="submit">Đăng xuất</button>
+        </form>
+      )}
     </aside>
   );
 }

@@ -28,7 +28,8 @@ export default async function Setup() {
             <li>APIs & Services → Library: bật <strong>Google Search Console API</strong>, <strong>Google Analytics Data API</strong>, <strong>PageSpeed Insights API</strong>.</li>
             <li>IAM & Admin → Service Accounts → Create. Vào service account → Keys → Add key → JSON, tải file về.</li>
             <li>Đặt file vào thư mục dự án (ví dụ <code>service-account.json</code>, đã được loại khỏi git), rồi điền <code>GOOGLE_SERVICE_ACCOUNT_FILE=service-account.json</code>.</li>
-            <li>Với mỗi khách: thêm email service account vào Search Console (Cài đặt → Người dùng và quyền → quyền Restricted) và GA4 (Admin → Quyền truy cập → Viewer).</li>
+            <li>Bật thêm <strong>Site Verification API</strong> (để app tự tạo Search Console cho khách chưa có) và <strong>Google Analytics Admin API</strong> (để app tự tìm property GA4).</li>
+            <li>Với từng khách: nhân viên vào project → <strong>Kết nối Google</strong>. Trang đó soạn sẵn tin nhắn gửi khách, tự tìm property và tự kết nối.</li>
           </ol>
           {sa && <p className="small">Email service account hiện tại: <code>{sa}</code></p>}
         </Card>

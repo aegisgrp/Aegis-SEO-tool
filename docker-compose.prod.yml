@@ -1,0 +1,61 @@
+# Chạy trên VPS: docker compose -f docker-compose.prod.yml up -d --build
+# Web nối vào mạng của proxy Caddy có sẵn (javis-web), Caddy tự cấp HTTPS cho tên miền ở nhãn "caddy".
+name: seo-workbench
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: seo
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?thiếu DB_PASSWORD trong .env}
+      POSTGRES_DB: seo_workbench
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U seo -d seo_workbench"]
+      interval: 5s
+      retries: 20
+    networks: [backend]
+
+  web:
+    build: .
+    image: seo-workbench:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://seo:${DB_PASSWORD}@db:5432/seo_workbench
+      GOOGLE_SERVICE_ACCOUNT_FILE: /app/secrets/service-account.json
+    volumes:
+      - ./service-account.json:/app/secrets/service-account.json:ro
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [backend, javis-web]
+    labels:
+      caddy: ${APP_HOST:?thiếu APP_HOST trong .env}
+      caddy.reverse_proxy: "{{upstreams 3100}}"
+      caddy.header.X-Robots-Tag: "noindex, nofollow"
+
+  worker:
+    image: seo-workbench:latest
+    pull_policy: never
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://seo:${DB_PASSWORD}@db:5432/seo_workbench
+      GOOGLE_SERVICE_ACCOUNT_FILE: /app/secrets/service-account.json
+    volumes:
+      - ./service-account.json:/app/secrets/service-account.json:ro
+    command: ["sh", "-c", "npx tsx scripts/migrate.ts && npx tsx worker/index.ts"]
+    depends_on:
+      db: { condition: service_healthy }
+      web: { condition: service_started }
+    networks: [backend]
+
+networks:
+  backend: {}
+  javis-web:
+    external: true
+
+volumes:
+  dbdata:

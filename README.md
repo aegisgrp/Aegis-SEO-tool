@@ -54,3 +54,12 @@ src/app/r/[token]/              báo cáo chỉ đọc gửi khách
 ## Trước khi đưa lên mạng
 
 App hiện chưa có đăng nhập, chỉ dùng trên máy nội bộ. Trước khi deploy (Vercel cho web, VPS cho worker, Neon cho Postgres) cần thêm đăng nhập Google Workspace giới hạn theo domain công ty.
+
+## Triển khai (VPS)
+
+Bản chạy thật ở `https://seo.aegisgrp.co`, trên VPS chung của Aegis, thư mục `/opt/seo-workbench`.
+
+- `docker-compose.prod.yml`: Postgres, web (Next.js) và worker. Web gắn nhãn `caddy` để proxy Caddy có sẵn (`javis-proxy`, mạng `javis-web`) tự cấp HTTPS.
+- File `.env` và `service-account.json` chỉ nằm trên VPS, không có trong git. Danh sách biến ở `.env.example`.
+- Cập nhật code: `bash scripts/deploy.sh` (đóng gói mã nguồn, gửi lên VPS, build lại web và worker; worker tự chạy migration).
+- Đăng nhập: Google (email trong `AUTH_ALLOWED_EMAILS` là quản trị viên cố định, email `@aegisgrp.co` tự vào được) hoặc mật khẩu chung `APP_PASSWORD`. Thêm hoặc chặn người dùng ở trang **Người dùng** trong app.

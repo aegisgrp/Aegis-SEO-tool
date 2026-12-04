@@ -76,7 +76,7 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
         <Stat
           label="Lượt nhấp từ Google (28 ngày)"
           value={traffic.gsc ? fmtNum(traffic.gsc.clicks) : "–"}
-          hint={traffic.gsc ? `${fmtNum(traffic.gsc.impressions)} hiển thị · CTR ${fmtPct(traffic.gsc.ctr, 1)}` : p.gsc_property ? "Chờ đồng bộ Search Console" : "Chưa kết nối Search Console"}
+          hint={traffic.gsc ? `${fmtNum(traffic.gsc.impressions)} hiển thị · CTR ${fmtPct(traffic.gsc.ctr, 1)}` : p.gsc_property ? "Chờ đồng bộ Search Console" : <Link href={`/p/${p.id}/google`}>Kết nối Search Console →</Link>}
         />
       </div>
 
@@ -104,7 +104,7 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
               <tr><td>Thứ hạng</td><td>{kpi.hasData ? `${kpi.current.top10}/${kpi.current.tracked} từ khóa Top 10 · đo gốc ${fmtDate(kpi.baselineAt)}` : "Chưa đo"}</td><td><Link href={`/p/${p.id}/rank`}>Mở</Link></td></tr>
               <tr><td>Nội dung</td><td>{counts.content_wip} đang làm · {counts.content_pub} đã đăng</td><td><Link href={`/p/${p.id}/content`}>Mở</Link></td></tr>
               <tr><td>Trend</td><td>{counts.trends_new} truy vấn mới chờ xem</td><td><Link href={`/p/${p.id}/trends`}>Mở</Link></td></tr>
-              <tr><td>Truy cập tự nhiên (GA4, 28 ngày)</td><td>{traffic.ga4 ? `${fmtNum(traffic.ga4.sessions)} phiên · ${fmtNum(traffic.ga4.conversions)} chuyển đổi` : p.ga4_property ? "Chờ đồng bộ" : "Chưa kết nối GA4"}</td><td></td></tr>
+              <tr><td>Truy cập tự nhiên (GA4, 28 ngày)</td><td>{traffic.ga4 ? `${fmtNum(traffic.ga4.sessions)} phiên · ${fmtNum(traffic.ga4.conversions)} chuyển đổi` : p.ga4_property ? "Chờ đồng bộ" : "Chưa kết nối GA4"}</td><td><Link href={`/p/${p.id}/google`}>{p.ga4_property ? "Xem" : "Kết nối"}</Link></td></tr>
               <tr><td>Chi phí API tháng này</td><td>{fmtUsd(spend)} / hạn mức {fmtUsd(p.monthly_budget_usd)}</td><td><Link href="/usage">Mở</Link></td></tr>
             </tbody>
           </table>
