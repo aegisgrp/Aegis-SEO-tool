@@ -18,6 +18,7 @@ const LABEL: Record<string, string> = {
   "proposal.build": "Soạn proposal",
   "brand.discover": "Tìm kênh mạng xã hội",
   "brand.scan": "Quét thương hiệu",
+  "opportunities.detect": "Tìm cơ hội tăng trưởng",
   "authority.backlinks": "Lấy backlink",
   "authority.verify_links": "Kiểm link đã đặt",
   "report.generate": "Tạo báo cáo",

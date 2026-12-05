@@ -1,11 +1,13 @@
 import { sql } from "@/lib/db";
 import { features } from "@/lib/env";
 import { gscQuery, ga4OrganicDaily } from "@/lib/connectors/google";
+import { syncGscPages } from "@/lib/opportunities/sync";
+import { enqueue, hasActiveJob } from "@/lib/jobs";
 import type { Handler } from "../types";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
-/** Đồng bộ Search Console (90 ngày theo ngày, 28 ngày theo truy vấn) và GA4 (90 ngày). */
+/** Đồng bộ Search Console (90 ngày theo ngày, 28 ngày theo truy vấn, hai kỳ 28 ngày theo trang) và GA4 (90 ngày). */
 export const googleSync: Handler = async (job, ctx) => {
   if (!features.google) throw new Error("Chưa cấu hình Google service account (GOOGLE_SERVICE_ACCOUNT_JSON hoặc _FILE).");
   const pid = job.project_id!;
@@ -37,6 +39,10 @@ export const googleSync: Handler = async (job, ctx) => {
             on conflict (project_id, period_end, query) do update set clicks = excluded.clicks, impressions = excluded.impressions, ctr = excluded.ctr, position = excluded.position`;
         }
       });
+      // Hai kỳ 28 ngày theo trang và theo cặp trang + truy vấn, để tìm cơ hội và đo kết quả sau khi sửa
+      await ctx.progress("Search Console: số liệu theo trang");
+      await syncGscPages(pid, p.gsc_property, end);
+      if (!(await hasActiveJob("opportunities.detect", pid))) await enqueue("opportunities.detect", pid);
     } catch (e: any) {
       errors.push(`Search Console: ${e.message}`);
     }

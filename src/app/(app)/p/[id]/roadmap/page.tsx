@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getProject } from "@/lib/projects";
+import { sql } from "@/lib/db";
 import { getRunPair } from "@/lib/audit-data";
 import { developmentDirection, taskStats } from "@/lib/roadmap";
 import { kpiSnapshot } from "@/lib/kpi";
@@ -7,11 +8,11 @@ import { features } from "@/lib/env";
 import { hasActiveJob } from "@/lib/jobs";
 import { loadRecommendations, PILLAR_LABEL, KIND_LABEL, type Rec } from "@/lib/recommendations";
 import { OWNER_LABEL } from "@/lib/checks/guide";
-import { PageHead, Card, Badge, StatusBadge, Empty, fmtDate } from "@/components/ui";
+import { PageHead, Card, Badge, StatusBadge, Empty, fmtDate, fmtNum } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
 import { AutoRefresh } from "@/components/AutoRefresh";
-import { RecDetail, EFFORT_LABEL, impactLabel, impactTone } from "@/components/RecDetail";
-import { approveTasks, setTaskStatus, addTask, rebuildPhases, writeSteps } from "./actions";
+import { RecDetail, EFFORT_LABEL, impactLabel, impactTone, resultLine } from "@/components/RecDetail";
+import { approveTasks, setTaskStatus, addTask, rebuildPhases, writeSteps, findOpportunities } from "./actions";
 
 const NEXT: Record<string, { to: string; label: string }[]> = {
   proposed: [{ to: "rejected", label: "Bỏ" }],
@@ -56,6 +57,14 @@ export default async function Roadmap({ params, searchParams }: { params: Promis
   const closed = tasks.filter((t) => t.status === "done" || t.status === "rejected");
   const generic = open.filter((t) => t.source === "audit" && !t.tailored).length;
   const writing = await hasActiveJob("recommend.steps", p.id);
+  // Cơ hội tăng trưởng từ Search Console
+  const finding = await hasActiveJob("opportunities.detect", p.id);
+  const opps = all.filter((t) => t.source === "opportunity" && t.status !== "done" && t.status !== "rejected");
+  const oppGain = opps.reduce((a, t) => a + (t.estGain ?? 0), 0);
+  const [gscData] = await sql`select max(period_end)::text as d from gsc_pages where project_id = ${p.id}`;
+  const [comp] = await sql`select count(*)::int as n from competitors where project_id = ${p.id}`;
+  const canGsc = features.google && Boolean(p.gsc_property);
+  const canGap = features.dataforseo && comp.n > 0;
 
   return (
     <>
@@ -72,7 +81,7 @@ export default async function Roadmap({ params, searchParams }: { params: Promis
           </>
         }
       />
-      <AutoRefresh active={writing} />
+      <AutoRefresh active={writing || finding} />
 
       <div className="grid grid-2 mb">
         <div className={`notice ${direction.tone === "good" ? "good" : direction.tone === "bad" ? "bad" : "warn"}`}>
@@ -95,6 +104,33 @@ export default async function Roadmap({ params, searchParams }: { params: Promis
           <SubmitButton className="btn sm" pendingText="Đang xếp hàng...">Viết các bước chi tiết</SubmitButton>
         </form>
       ) : null}
+
+      {finding ? (
+        <div className="notice mb">Đang tìm cơ hội tăng trưởng từ số liệu Search Console. Trang tự cập nhật khi xong.</div>
+      ) : canGsc || canGap ? (
+        <form action={findOpportunities} className="notice mb row between">
+          <input type="hidden" name="projectId" value={p.id} />
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <strong>Cơ hội tăng trưởng:</strong>{" "}
+            {opps.length > 0
+              ? <>{opps.length} cơ hội đang mở{oppGain > 0 ? <>, ước tính thêm khoảng {fmtNum(oppGain)} lượt nhấp mỗi tháng</> : null}.</>
+              : gscData?.d ? "chưa thấy cơ hội nào đủ lớn trong số liệu hiện có." : "chưa tìm lần nào."}{" "}
+            <span className="small faint">
+              Tool tìm từ khóa sắp vào top 3, trang tụt lượt nhấp, trang đứng cao mà ít người bấm và các trang tranh nhau một từ khóa.
+              {gscData?.d ? ` Số liệu Search Console đến ngày ${fmtDate(gscData.d)}.` : ""}
+            </span>
+          </span>
+          <span className="row nowrap">
+            {canGap && <label className="check small"><input type="checkbox" name="gap" /> So từ khóa với đối thủ (ước tính 0,15 USD)</label>}
+            <SubmitButton className="btn sm" pendingText="Đang xếp hàng...">Tìm cơ hội</SubmitButton>
+          </span>
+        </form>
+      ) : (
+        <div className="notice mb">
+          <strong>Cơ hội tăng trưởng:</strong> cần kết nối Search Console để tool tìm từ khóa sắp vào top 3, trang tụt lượt nhấp và trang ít người bấm.{" "}
+          <Link href={`/p/${p.id}/google`}>Kết nối Google</Link>
+        </div>
+      )}
 
       {proposed.length > 0 && (
         <Card title={`Chờ duyệt (${proposed.length})`} className="mb">
@@ -176,7 +212,7 @@ export default async function Roadmap({ params, searchParams }: { params: Promis
                 <tbody>
                   {closed.map((t) => (
                     <tr key={t.id}>
-                      <td>{t.title}</td><td><StatusBadge status={t.status} /></td>
+                      <td>{t.title}{resultLine(t) ? <div className="small faint">{resultLine(t)}</div> : null}</td><td><StatusBadge status={t.status} /></td>
                       <td className="nowrap"><Actions pid={p.id} rec={t} /></td>
                     </tr>
                   ))}

@@ -27,7 +27,8 @@ export async function setTaskStatus(fd: FormData) {
   if ((status === "in_progress" || status === "done") && t.status === "proposed") {
     throw new Error("Việc chưa được lead duyệt. Duyệt trước rồi mới chuyển sang thực thi.");
   }
-  await sql`update tasks set status = ${status}, done_at = ${status === "done" ? new Date() : null}, updated_at = now() where id = ${id}`;
+  // Mở lại việc đã xong thì bỏ kết quả đo cũ, để lần hoàn thành sau được đo lại
+  await sql`update tasks set status = ${status}, done_at = ${status === "done" ? new Date() : null}, details = ${status === "done" ? sql`details` : sql`details - 'result'`}, updated_at = now() where id = ${id}`;
   if (fd.get("assignee") !== null) await sql`update tasks set assignee = ${String(fd.get("assignee") || "") || null} where id = ${id}`;
   revalidatePath(`/p/${projectId}/roadmap`);
 }
@@ -47,6 +48,15 @@ export async function addTask(fd: FormData) {
 export async function rebuildPhases(fd: FormData) {
   const projectId = Number(fd.get("projectId"));
   await assignPhases(projectId, Number(fd.get("capacity") || 12));
+  revalidatePath(`/p/${projectId}/roadmap`);
+}
+
+/** Tìm cơ hội tăng trưởng từ Search Console; tùy chọn so từ khóa với đối thủ (tốn phí DataForSEO). */
+export async function findOpportunities(fd: FormData) {
+  const projectId = Number(fd.get("projectId"));
+  if (!(await hasActiveJob("opportunities.detect", projectId))) {
+    await enqueue("opportunities.detect", projectId, { refresh: true, gap: fd.get("gap") === "on" });
+  }
   revalidatePath(`/p/${projectId}/roadmap`);
 }
 

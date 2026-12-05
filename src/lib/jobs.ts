@@ -16,6 +16,7 @@ export type JobType =
   | "proposal.build"
   | "brand.discover"
   | "brand.scan"
+  | "opportunities.detect"
   | "authority.backlinks"
   | "authority.verify_links"
   | "report.generate"

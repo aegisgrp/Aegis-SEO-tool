@@ -17,6 +17,8 @@ export type ReportData = {
   movers: { improved: Mover[]; declined: Mover[] };
   tasksDone: { title: string; pillar: string }[];
   tasksPlanned: { title: string; pillar: string; status: string }[];
+  /** Việc đã xong và đã đo lại sau 28 ngày (báo cáo cũ không có trường này). */
+  measured?: { title: string; before: { clicks: number; position: number | null }; after: { clicks: number; position: number | null }; period_end: string }[];
   published: { title: string; keyword: string; url: string | null; date: string }[];
   links: { total: number; live: number; missing: number; nofollow: number; pending: number };
   backlinks: { referring_domains: number; backlinks: number } | null;
@@ -63,7 +65,10 @@ export async function gatherReport(projectId: number, period: string): Promise<R
   const improved = moves.filter((m) => m.delta > 0).sort((a, b) => b.delta - a.delta).slice(0, 8).map(({ delta, ...m }) => m);
   const declined = moves.filter((m) => m.delta < 0).sort((a, b) => a.delta - b.delta).slice(0, 8).map(({ delta, ...m }) => m);
 
-  const tasksDone = await sql`select title, pillar from tasks where project_id = ${projectId} and status = 'done' and updated_at between ${r.from} and ${r.toEnd} order by priority desc limit 30`;
+  const tasksDone = await sql`select title, pillar from tasks where project_id = ${projectId} and status = 'done' and coalesce(done_at, updated_at) between ${r.from} and ${r.toEnd} order by priority desc limit 30`;
+  const measured = await sql`
+    select title, details from tasks where project_id = ${projectId} and status = 'done' and details->'result'->>'period_end' between ${r.from} and ${r.to}
+      and (details->'baseline'->>'clicks') is not null order by priority desc limit 12`;
   const tasksPlanned = await sql`select title, pillar, status from tasks where project_id = ${projectId} and status in ('proposed','approved','in_progress') and phase = '30' order by priority desc limit 12`;
   const published = await sql`select title, keyword, published_url, published_at from articles where project_id = ${projectId} and published_at between ${r.from} and ${r.toEnd} order by published_at`;
   const [lk] = await sql`
@@ -85,6 +90,12 @@ export async function gatherReport(projectId: number, period: string): Promise<R
     movers: { improved, declined },
     tasksDone: tasksDone.map((t) => ({ title: t.title, pillar: t.pillar })),
     tasksPlanned: tasksPlanned.map((t) => ({ title: t.title, pillar: t.pillar, status: t.status })),
+    measured: measured.map((t) => ({
+      title: t.title,
+      before: { clicks: num(t.details.baseline.clicks), position: t.details.baseline.position == null ? null : num(t.details.baseline.position) },
+      after: { clicks: num(t.details.result.clicks), position: t.details.result.position == null ? null : num(t.details.result.position) },
+      period_end: t.details.result.period_end,
+    })),
     published: published.map((a) => ({ title: a.title ?? a.keyword, keyword: a.keyword, url: a.published_url, date: new Date(a.published_at).toISOString().slice(0, 10) })),
     links: lk as any,
     backlinks: bl ? { referring_domains: num(bl.summary.referring_domains), backlinks: num(bl.summary.backlinks) } : null,

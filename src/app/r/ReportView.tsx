@@ -169,6 +169,21 @@ export function ReportView({ data, summary, nextSteps, approvedBy }: { data: Rep
               {data.published.map((x, i) => <li key={"p" + i} className="small">Đăng bài: {x.url ? <a href={x.url}>{x.title}</a> : x.title} <span className="faint">({date(x.date)})</span></li>)}
             </ul>
           )}
+          {(data.measured ?? []).length > 0 && (
+            <>
+              <h3 className="mt" style={{ fontSize: 14 }}>Kết quả đo lại sau khi sửa</h3>
+              <ul style={{ margin: 0, paddingLeft: 18 }}>
+                {(data.measured ?? []).map((x, i) => (
+                  <li key={"m" + i} className="small">
+                    {x.title}: lượt nhấp 28 ngày từ {n(x.before.clicks)} thành {n(x.after.clicks)}
+                    <Change cur={x.after.clicks} prev={x.before.clicks} />
+                    {x.before.position != null && x.after.position != null ? <>, vị trí trung bình từ {n(x.before.position, 1)} thành {n(x.after.position, 1)}</> : null}
+                  </li>
+                ))}
+              </ul>
+              <p className="faint small">So 28 ngày trước và sau khi hoàn thành, theo Search Console.</p>
+            </>
+          )}
           {data.links.total > 0 && <p className="small mt">Link offpage đang theo dõi: {data.links.total} ({data.links.live} còn link, {data.links.missing} mất link).</p>}
           {data.backlinks && <p className="small">Tên miền trỏ về: {n(data.backlinks.referring_domains)}.</p>}
         </div>

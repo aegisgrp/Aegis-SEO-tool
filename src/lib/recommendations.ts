@@ -16,7 +16,7 @@ export type RecDetails = {
   examples?: { url: string; note?: string }[];
   gain_basis?: string;
   baseline?: Record<string, unknown>;
-  result?: Record<string, unknown>;
+  result?: Record<string, unknown> | null;
 };
 
 export type RecInput = {
@@ -98,7 +98,9 @@ export type Rec = {
   examples: { url: string; note?: string }[];
   estGain: number | null;
   gainBasis: string | null;
+  baseline: Record<string, unknown> | null;
   result: Record<string, unknown> | null;
+  doneAt: Date | null;
   approvedBy: string | null;
   approvedAt: Date | null;
 };
@@ -179,7 +181,9 @@ export async function loadRecommendations(projectId: number, opts: { statuses?: 
       examples: d.examples ?? (check ? perCheck.get(check.id) ?? [] : []),
       estGain: t.est_gain == null ? null : num(t.est_gain),
       gainBasis: d.gain_basis ?? null,
+      baseline: d.baseline ?? null,
       result: d.result ?? null,
+      doneAt: t.done_at ?? null,
       approvedBy: t.approved_by,
       approvedAt: t.approved_at,
     } satisfies Rec;

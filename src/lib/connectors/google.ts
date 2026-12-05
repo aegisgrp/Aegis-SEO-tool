@@ -119,6 +119,29 @@ export async function gscQuery(
   return j.rows ?? [];
 }
 
+/** Như gscQuery nhưng lật trang cho tới khi hết dữ liệu hoặc đủ maxRows. */
+export async function gscQueryAll(
+  property: string,
+  body: { startDate: string; endDate: string; dimensions: string[]; dimensionFilterGroups?: unknown[] },
+  projectId?: number,
+  maxRows = 50000,
+): Promise<GscRow[]> {
+  const out: GscRow[] = [];
+  const page = 25000;
+  for (let startRow = 0; startRow < maxRows; startRow += page) {
+    const j = await gapi(
+      `https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(property)}/searchAnalytics/query`,
+      { ...body, rowLimit: Math.min(page, maxRows - startRow), startRow },
+      projectId,
+      "gsc.searchAnalytics",
+    );
+    const rows: GscRow[] = j.rows ?? [];
+    out.push(...rows);
+    if (rows.length < page) break;
+  }
+  return out;
+}
+
 export async function gscInspectUrl(property: string, url: string, projectId?: number) {
   const j = await gapi(
     "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect",
