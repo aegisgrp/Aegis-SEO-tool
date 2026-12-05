@@ -11,6 +11,7 @@ export type JobType =
   | "trends.scan"
   | "content.brief"
   | "content.score"
+  | "content.fixdoc"
   | "authority.backlinks"
   | "authority.verify_links"
   | "report.generate"

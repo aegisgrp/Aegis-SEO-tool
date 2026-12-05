@@ -9,6 +9,7 @@ import { trendsScan } from "./trends";
 import { contentBrief, contentScore } from "./content";
 import { authorityBacklinks, authorityVerifyLinks } from "./authority";
 import { reportGenerate } from "./report";
+import { fixDocGenerate } from "./fixdoc";
 
 export const handlers: Record<JobType, Handler> = {
   "audit.run": auditRun,
@@ -21,6 +22,7 @@ export const handlers: Record<JobType, Handler> = {
   "trends.scan": trendsScan,
   "content.brief": contentBrief,
   "content.score": contentScore,
+  "content.fixdoc": fixDocGenerate,
   "authority.backlinks": authorityBacklinks,
   "authority.verify_links": authorityVerifyLinks,
   "report.generate": reportGenerate,

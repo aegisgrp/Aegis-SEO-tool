@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { sql } from "@/lib/db";
-import { enqueue } from "@/lib/jobs";
+import { enqueue, hasActiveJob } from "@/lib/jobs";
 import { MARKETS } from "@/lib/connectors/dataforseo";
 
 function normDomain(d: string) {
@@ -81,6 +81,8 @@ export async function deleteProject(fd: FormData) {
 
 export async function runAudit(fd: FormData) {
   const id = Number(fd.get("projectId"));
+  // Đang có audit chờ hoặc đang chạy thì không xếp thêm (tránh bấm nhiều lần)
+  if (await hasActiveJob("audit.run", id)) redirect(`/p/${id}/audit`);
   const [r] = await sql`insert into crawl_runs (project_id, status) values (${id}, 'queued') returning id`;
   await enqueue("audit.run", id, { runId: r.id, ...(fd.get("maxPages") ? { maxPages: Number(fd.get("maxPages")) } : {}) });
   revalidatePath(`/p/${id}/audit`);

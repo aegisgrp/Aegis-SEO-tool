@@ -153,6 +153,8 @@ table.compact td { padding: 5px 8px; }
 .sidebar .user { margin-top: 18px; padding: 10px; border-top: 1px solid #34322e; font-size: 12.5px; color: #a9a59c; }
 .sidebar .user button { background: none; border: 0; color: #cfcbc2; padding: 0; margin-top: 4px; cursor: pointer; font: inherit; text-decoration: underline; }
 
+.md-editor { width: 100%; min-height: 62vh; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; overflow: auto; }
+
 /* ---------- Print (báo cáo PDF) ---------- */
 @media print {
   .sidebar, .no-print { display: none !important; }

@@ -13,6 +13,7 @@ const LABEL: Record<string, string> = {
   "trends.scan": "Quét trend",
   "content.brief": "Tạo brief",
   "content.score": "Chấm bài",
+  "content.fixdoc": "Soạn đề xuất sửa web",
   "authority.backlinks": "Lấy backlink",
   "authority.verify_links": "Kiểm link đã đặt",
   "report.generate": "Tạo báo cáo",

@@ -6,6 +6,7 @@ const MODULES = [
   { href: "", label: "Tổng quan" },
   { href: "/audit", label: "Site Audit" },
   { href: "/roadmap", label: "Roadmap" },
+  { href: "/improve", label: "Đề xuất sửa web" },
   { href: "/keywords", label: "Từ khóa" },
   { href: "/rank", label: "Thứ hạng và KPI" },
   { href: "/trends", label: "Trend Radar" },
