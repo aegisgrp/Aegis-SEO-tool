@@ -7,6 +7,8 @@ COPY package.json package-lock.json ./
 RUN npm ci
 # Chromium cho crawler render JavaScript
 RUN npx playwright install --with-deps chromium && rm -rf /var/lib/apt/lists/*
+# Font Times New Roman cho proposal PDF. Nếu tải không được thì bỏ qua: PDF dùng Liberation Serif (cùng bề rộng chữ).
+RUN (sed -i 's/^Components: main$/Components: main contrib/' /etc/apt/sources.list.d/debian.sources   && echo "ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true" | debconf-set-selections   && apt-get update && apt-get install -y --no-install-recommends ttf-mscorefonts-installer fontconfig && fc-cache -f)   || echo "Không cài được font Times New Roman, dùng Liberation Serif"; rm -rf /var/lib/apt/lists/*
 
 COPY . .
 RUN npx next build

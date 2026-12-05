@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { sql } from "@/lib/db";
 import { assignPhases } from "@/lib/roadmap";
+import { enqueue, hasActiveJob } from "@/lib/jobs";
 import { EFFORT_VALUE, type Effort } from "@/lib/checks/types";
 
 export async function approveTasks(fd: FormData) {
@@ -26,7 +27,7 @@ export async function setTaskStatus(fd: FormData) {
   if ((status === "in_progress" || status === "done") && t.status === "proposed") {
     throw new Error("Việc chưa được lead duyệt. Duyệt trước rồi mới chuyển sang thực thi.");
   }
-  await sql`update tasks set status = ${status}, updated_at = now() where id = ${id}`;
+  await sql`update tasks set status = ${status}, done_at = ${status === "done" ? new Date() : null}, updated_at = now() where id = ${id}`;
   if (fd.get("assignee") !== null) await sql`update tasks set assignee = ${String(fd.get("assignee") || "") || null} where id = ${id}`;
   revalidatePath(`/p/${projectId}/roadmap`);
 }
@@ -46,5 +47,11 @@ export async function addTask(fd: FormData) {
 export async function rebuildPhases(fd: FormData) {
   const projectId = Number(fd.get("projectId"));
   await assignPhases(projectId, Number(fd.get("capacity") || 12));
+  revalidatePath(`/p/${projectId}/roadmap`);
+}
+
+export async function writeSteps(fd: FormData) {
+  const projectId = Number(fd.get("projectId"));
+  if (!(await hasActiveJob("recommend.steps", projectId))) await enqueue("recommend.steps", projectId);
   revalidatePath(`/p/${projectId}/roadmap`);
 }

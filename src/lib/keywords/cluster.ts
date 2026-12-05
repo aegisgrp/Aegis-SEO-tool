@@ -1,5 +1,6 @@
 import { sql, num } from "../db";
 import { assignPhases } from "../roadmap";
+import { upsertRecommendation } from "../recommendations";
 import { suggestPageType, type Intent, type Stage } from "./classify";
 import { containment, fold, jaccard, tokens } from "./text";
 
@@ -173,15 +174,25 @@ export async function syncClusterTasks(projectId: number) {
     }
     const effort = c.page_type === "service" || c.page_type === "industry" ? "L" : "M";
     const impact = Math.round((num(c.best) / 10) * (1 + Math.log10(num(c.vol) + 10)) * 10) / 10;
-    const priority = Math.round((impact / (effort === "L" ? 4 : 2)) * 10) / 10;
-    await sql`
-      insert into tasks (project_id, source, source_ref, title, description, pillar, impact, effort, priority, affected)
-      values (${projectId}, 'keyword', ${ref}, ${`Tạo trang cho cụm "${c.name}"`},
-        ${`Cụm có ${c.n} từ khóa, tổng volume ${c.vol}. Loại trang đề xuất: ${c.page_type ?? "chưa xác định"}. Tạo brief trong Content Studio.`},
-        'content', ${impact}, ${effort}, ${priority}, ${c.n})
-      on conflict (project_id, source, source_ref) where source_ref is not null do update set
-        title = excluded.title, description = excluded.description, impact = excluded.impact, priority = excluded.priority, affected = excluded.affected,
-        status = case when tasks.status = 'done' then 'proposed' else tasks.status end, updated_at = now()`;
+    await upsertRecommendation({
+      projectId,
+      source: "keyword",
+      ref,
+      title: `Tạo trang cho cụm "${c.name}"`,
+      description: `Cụm có ${c.n} từ khóa, tổng volume ${c.vol}. Loại trang đề xuất: ${c.page_type ?? "chưa xác định"}. Tạo brief trong Content Studio.`,
+      pillar: "content",
+      kind: "opportunity",
+      impact,
+      effort,
+      affected: c.n,
+      owner: "content",
+      details: {
+        why: "Cụm từ khóa này có người tìm nhưng website chưa có trang nào trả lời, nên không thể có thứ hạng.",
+        evidence: [{ label: "Số từ khóa trong cụm", value: String(c.n) }, { label: "Tổng lượt tìm mỗi tháng", value: String(c.vol) }],
+        steps: ["Mở Nội dung, tạo brief cho cụm này.", "Viết trang theo brief, chuyên gia duyệt nội dung chuyên môn.", "Đăng trang, thêm link từ các trang liên quan, rồi gắn URL vào cụm từ khóa."],
+        verify: "Cụm từ khóa đã có URL trang đích và trang trả về 200.",
+      },
+    });
   }
   // cụm đã bị xóa
   await sql`

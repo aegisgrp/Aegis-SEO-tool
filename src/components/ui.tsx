@@ -120,7 +120,7 @@ export function StatusBadge({ status }: { status: string }) {
     running: ["Đang chạy", "info"],
     done: ["Xong", "good"],
     failed: ["Lỗi", "bad"],
-    proposed: ["Đề xuất", undefined],
+    proposed: ["Chờ duyệt", undefined],
     approved: ["Đã duyệt", "info"],
     in_progress: ["Đang làm", "warn"],
     rejected: ["Bỏ", undefined],

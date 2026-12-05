@@ -10,6 +10,8 @@ import { contentBrief, contentScore } from "./content";
 import { authorityBacklinks, authorityVerifyLinks } from "./authority";
 import { reportGenerate } from "./report";
 import { fixDocGenerate } from "./fixdoc";
+import { recommendSteps } from "./recommend";
+import { proposalBuild } from "./proposal";
 
 export const handlers: Record<JobType, Handler> = {
   "audit.run": auditRun,
@@ -23,6 +25,8 @@ export const handlers: Record<JobType, Handler> = {
   "content.brief": contentBrief,
   "content.score": contentScore,
   "content.fixdoc": fixDocGenerate,
+  "recommend.steps": recommendSteps,
+  "proposal.build": proposalBuild,
   "authority.backlinks": authorityBacklinks,
   "authority.verify_links": authorityVerifyLinks,
   "report.generate": reportGenerate,

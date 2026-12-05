@@ -1,6 +1,7 @@
 import { sql, num } from "./db";
 import { CHECK_MAP } from "./checks/registry";
-import { issueImpact, priorityOf, type CheckResult, type GroupScore } from "./checks/engine";
+import { issueImpact, type CheckResult, type GroupScore } from "./checks/engine";
+import { upsertRecommendation, closeResolved } from "./recommendations";
 import { GROUPS, EFFORT_VALUE, type Effort, type Group } from "./checks/types";
 
 /** Biến kết quả audit thành đầu việc. Lỗi đã hết thì việc tự chuyển sang "done". */
@@ -9,38 +10,40 @@ export async function syncAuditTasks(projectId: number, results: CheckResult[]) 
   for (const r of triggered) {
     const c = CHECK_MAP.get(r.id)!;
     if (c.severity === "notice") continue;
-    const impact = issueImpact(c, r);
-    const priority = priorityOf(impact, c.effort);
-    const title = c.scope === "page" || r.affected > 1 ? `${c.title} (${r.affected} trang)` : c.title;
-    await sql`
-      insert into tasks (project_id, source, source_ref, title, description, pillar, impact, effort, priority, affected)
-      values (${projectId}, 'audit', ${c.id}, ${title}, ${c.fix}, ${GROUPS[c.group].pillar}, ${impact}, ${c.effort}, ${priority}, ${r.affected})
-      on conflict (project_id, source, source_ref) where source_ref is not null do update set
-        title = excluded.title, impact = excluded.impact, priority = excluded.priority, affected = excluded.affected,
-        status = case when tasks.status = 'done' then 'proposed' else tasks.status end,
-        updated_at = now()`;
+    await upsertRecommendation({
+      projectId,
+      source: "audit",
+      ref: c.id,
+      title: c.scope === "page" || r.affected > 1 ? `${c.title} (${r.affected} trang)` : c.title,
+      description: c.fix,
+      pillar: GROUPS[c.group].pillar,
+      impact: issueImpact(c, r),
+      effort: c.effort,
+      affected: r.affected,
+    });
   }
-  const active = new Set(triggered.map((r) => r.id));
-  const ran = new Set(results.filter((r) => r.ran).map((r) => r.id));
-  const open = await sql`select id, source_ref from tasks where project_id = ${projectId} and source = 'audit' and status not in ('done','rejected')`;
-  for (const t of open) {
-    if (ran.has(t.source_ref) && !active.has(t.source_ref)) {
-      await sql`update tasks set status = 'done', description = coalesce(description,'') || ${"\n\nĐã xác nhận sửa xong qua lần quét lại."}, updated_at = now() where id = ${t.id}`;
-    }
-  }
+  // Chỉ đóng việc của những check thật sự đã chạy lại
+  await closeResolved(projectId, "audit", new Set(triggered.map((r) => r.id)), {
+    evaluated: new Set(results.filter((r) => r.ran).map((r) => r.id)),
+    note: "Đã xác nhận sửa xong qua lần quét lại.",
+  });
   await assignPhases(projectId);
 }
 
-/** Xếp việc vào 3 chặng 30/60/90 ngày theo thứ tự ưu tiên và công sức (mỗi chặng ~12 điểm công sức). */
+/**
+ * Xếp việc vào 3 chặng 30/60/90 ngày theo thứ tự ưu tiên và công sức (mỗi chặng ~12 điểm công sức).
+ * Việc mạng xã hội và thương hiệu có quỹ công sức riêng vì do người khác làm.
+ */
 export async function assignPhases(projectId: number, capacity = 12) {
   const tasks = await sql`
-    select id, priority, effort, source_ref from tasks
+    select id, priority, effort, source_ref, pillar from tasks
     where project_id = ${projectId} and status in ('proposed','approved','in_progress')
     order by (case when source_ref = any(${blockerIds()}) then 0 else 1 end), priority desc, id`;
-  let used = 0;
+  const used: Record<string, number> = {};
   for (const t of tasks) {
-    used += EFFORT_VALUE[(t.effort as Effort) ?? "M"] ?? 2;
-    const phase = used <= capacity ? "30" : used <= capacity * 2 ? "60" : "90";
+    const track = t.pillar === "social" || t.pillar === "brand" ? "social" : "seo";
+    used[track] = (used[track] ?? 0) + (EFFORT_VALUE[(t.effort as Effort) ?? "M"] ?? 2);
+    const phase = used[track] <= capacity ? "30" : used[track] <= capacity * 2 ? "60" : "90";
     await sql`update tasks set phase = ${phase} where id = ${t.id}`;
   }
 }

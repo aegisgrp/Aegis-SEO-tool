@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { sql } from "@/lib/db";
-import { PageHead, Card, Empty, ScoreBadge, fmtDate } from "@/components/ui";
+import { PageHead, Card, Empty, Badge, ScoreBadge, fmtDate } from "@/components/ui";
 
 export default async function Home() {
   const rows = await sql`
@@ -9,10 +9,10 @@ export default async function Home() {
       (select count(*)::int from tasks t where t.project_id = p.id and t.status in ('proposed','approved','in_progress')) as open_tasks
     from projects p
     left join lateral (select score, finished_at from crawl_runs where project_id = p.id and status = 'done' order by id desc limit 1) r on true
-    order by p.name`;
+    order by (p.stage = 'prospect'), p.name`;
   return (
     <>
-      <PageHead title="Danh sách project" sub="Mỗi khách hàng là một project" actions={<Link className="btn primary" href="/projects/new">Tạo project</Link>} />
+      <PageHead title="Danh sách project" sub="Mỗi khách hàng hoặc khách tiềm năng là một project" actions={<Link className="btn primary" href="/projects/new">Tạo project</Link>} />
       <Card>
         {rows.length === 0 ? (
           <Empty>
@@ -27,7 +27,7 @@ export default async function Home() {
               <tbody>
                 {rows.map((p) => (
                   <tr key={p.id}>
-                    <td><Link href={`/p/${p.id}`}><strong>{p.name}</strong></Link></td>
+                    <td><Link href={`/p/${p.id}`}><strong>{p.name}</strong></Link>{p.stage === "prospect" && <> <Badge tone="info">Tiềm năng</Badge></>}</td>
                     <td className="small">{p.domain}</td>
                     <td className="small">{p.country} · {p.language_code} · {p.device}</td>
                     <td><ScoreBadge score={p.score} /></td>

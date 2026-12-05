@@ -2,6 +2,7 @@ import { sql, num } from "@/lib/db";
 import { features } from "@/lib/env";
 import { serpBatch, DataForSeoDisabledError } from "@/lib/connectors/dataforseo";
 import { assignPhases } from "@/lib/roadmap";
+import { upsertRecommendation } from "@/lib/recommendations";
 import { hostOf } from "@/lib/keywords/text";
 import type { Handler } from "../types";
 
@@ -63,16 +64,32 @@ export const rankCheck: Handler = async (job, ctx) => {
     if (dropped) {
       drops++;
       const title = `Từ khóa "${r.keyword}" tụt từ ${prev} xuống ${pos ?? "ngoài vùng đo"}`;
-      await sql`
-        insert into tasks (project_id, source, source_ref, title, description, pillar, impact, effort, priority, affected)
-        values (${pid}, 'rank', ${ref}, ${title},
-          ${`Kiểm tra trang ${r.url ?? "đích"}: nội dung đối thủ mới trong top 10, index, liên kết nội bộ, thay đổi gần đây trên trang.`},
-          'content', ${prev <= 10 ? 30 : 15}, 'M', ${prev <= 10 ? 15 : 7.5}, 1)
-        on conflict (project_id, source, source_ref) where source_ref is not null do update set
-          title = excluded.title, impact = excluded.impact, priority = excluded.priority,
-          status = case when tasks.status = 'done' then 'proposed' else tasks.status end, updated_at = now()`;
+      await upsertRecommendation({
+        projectId: pid,
+        source: "rank",
+        ref,
+        title,
+        description: `Kiểm tra trang ${r.url ?? "đích"}: nội dung đối thủ mới trong top 10, index, liên kết nội bộ, thay đổi gần đây trên trang.`,
+        pillar: "content",
+        impact: prev <= 10 ? 30 : 15,
+        effort: "M",
+        affected: 1,
+        owner: "seo",
+        details: {
+          why: "Từ khóa đã duyệt bị tụt hạng. Xử lý sớm thì dễ lấy lại vị trí hơn là để lâu.",
+          evidence: [{ label: "Vị trí lần đo trước", value: String(prev) }, { label: "Vị trí hiện tại", value: pos == null ? "ngoài vùng đo" : String(pos) }],
+          steps: [
+            `Mở trang ${r.url ?? "đích"} và kiểm tra trang còn được Google lập chỉ mục (Search Console, Kiểm tra URL).`,
+            "Tìm từ khóa trên Google, xem trang nào mới vào top 10 và họ trả lời điều gì mà trang mình thiếu.",
+            "Bổ sung nội dung còn thiếu, cập nhật số liệu và ngày cập nhật.",
+            "Thêm 2 đến 3 link nội bộ từ các trang liên quan trỏ về trang này.",
+          ],
+          verify: "Lần đo thứ hạng sau, từ khóa trở lại bằng hoặc cao hơn vị trí cũ.",
+          examples: r.url ? [{ url: r.url }] : [],
+        },
+      });
     } else if (pos != null && pos <= prev) {
-      await sql`update tasks set status = 'done', updated_at = now() where project_id = ${pid} and source = 'rank' and source_ref = ${ref} and status in ('proposed','approved')`;
+      await sql`update tasks set status = 'done', done_at = now(), updated_at = now() where project_id = ${pid} and source = 'rank' and source_ref = ${ref} and status in ('proposed','approved')`;
     }
   }
   if (drops) await assignPhases(pid);

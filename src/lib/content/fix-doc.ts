@@ -6,6 +6,8 @@ import { askClaude } from "../connectors/claude";
 import { features } from "../env";
 import { CHECK_MAP, titlePixelWidth } from "../checks/registry";
 import type { CheckDef } from "../checks/types";
+import { CHECK_GUIDE, OWNER_LABEL } from "../checks/guide";
+import { detailText, detectProjectSiteKind, ensureSteps, loadSteps } from "../recommendations";
 
 // Việc nội bộ của agency hoặc làm ngoài website, không đưa vào tài liệu gửi khách
 const EXCLUDED = new Set(["gsc_not_connected", "ga4_not_connected", "cluster_no_landing", "referring_domains_low", "placed_links_missing"]);
@@ -14,12 +16,6 @@ const META_CHECKS: Record<string, string> = { meta_desc_missing: "Thiếu", meta
 const EFFORT: Record<string, string> = { S: "Nhỏ", M: "Vừa", L: "Lớn" };
 const SEVERITY: Record<string, string> = { error: "Cần sửa ngay", warning: "Nên sửa", notice: "Cải thiện thêm" };
 const MAX_REWRITE = 90;
-
-const COVERAGE: Record<string, string> = {
-  "URL is unknown to Google": "Google chưa biết tới trang này",
-  "Discovered - currently not indexed": "Google đã phát hiện nhưng chưa đưa vào chỉ mục",
-  "Crawled - currently not indexed": "Google đã đọc nhưng chưa đưa vào chỉ mục",
-};
 
 type Row = { check_id: string; page_url: string | null; details: any };
 type PageRow = { url: string; title: string | null; meta_description: string | null; h1: string[] | null; lang: string | null; value_weight: string; sample: string | null };
@@ -36,25 +32,8 @@ const path = (u: string) => {
 // URL viết trần để đọc được cả khi dán vào email hay Google Docs
 const link = (u: string) => `<${u.replace(/ /g, "%20").replace(/[<>]/g, encodeURIComponent).replace(/\|/g, "%7C")}>`;
 
-function detailText(d: any): string {
-  if (!d || !Object.keys(d).length) return "";
-  const parts: string[] = [];
-  if (d.coverage) parts.push(COVERAGE[d.coverage] ?? `Google báo: ${d.coverage}`);
-  if (d.lcp_ms) parts.push(`tải nội dung chính ${(d.lcp_ms / 1000).toFixed(1)} giây (nên dưới 2,5 giây)`);
-  if (d.length) parts.push(`dài ${d.length} ký tự`);
-  if (d.reasons) parts.push(`URL ${[].concat(d.reasons).join(", ")}`);
-  if (d.count && (d.title || d.description)) parts.push(`trùng ở ${d.count} trang`);
-  if (parts.length) return parts.join("; ");
-  if (Object.keys(d).every((k) => k === "other_tools" && !d[k]?.length)) return "";
-  return Object.entries(d)
-    .filter(([, v]) => v != null && v !== "" && !(Array.isArray(v) && !v.length))
-    .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.slice(0, 5).map((x) => (typeof x === "object" ? JSON.stringify(x) : x)).join(", ") : typeof v === "object" ? JSON.stringify(v) : v}`)
-    .join("; ")
-    .slice(0, 220);
-}
-
 type Rewrite = { title?: string; meta?: string };
-type Item = { kind: "title" | "meta" | "other"; title: string; why: string; fix: string; severity: CheckDef["severity"]; effort: CheckDef["effort"]; rank: number; rows: Row[] };
+type Item = { id?: string; kind: "title" | "meta" | "other"; title: string; why: string; fix: string; severity: CheckDef["severity"]; effort: CheckDef["effort"]; rank: number; rows: Row[] };
 
 async function rewriteTags(projectId: number, brand: string, pages: PageRow[], need: Map<string, { title: boolean; meta: boolean }>, note: string, warnings: string[]) {
   const out = new Map<string, Rewrite>();
@@ -155,7 +134,7 @@ export async function buildFixDoc(projectId: number, note: string, progress: (m:
     ...tags,
     ...[...groups].map(([id, list]) => {
       const c = CHECK_MAP.get(id)!;
-      return { kind: "other" as const, title: c.title, why: c.why, fix: c.fix.replace(/ \(danh sách link hỏng nằm trong chi tiết\)/, ""), severity: c.severity, effort: c.effort, rank: rank(c), rows: [...list].sort((a, b) => weight(b.page_url ?? "") - weight(a.page_url ?? "")) };
+      return { id, kind: "other" as const, title: c.title, why: c.why, fix: c.fix.replace(/ \(danh sách link hỏng nằm trong chi tiết\)/, ""), severity: c.severity, effort: c.effort, rank: rank(c), rows: [...list].sort((a, b) => weight(b.page_url ?? "") - weight(a.page_url ?? "")) };
     }),
   ].sort((a, b) => a.rank - b.rank || b.rows.length - a.rows.length);
   const main = items.filter((i) => i.severity !== "notice");
@@ -174,6 +153,16 @@ export async function buildFixDoc(projectId: number, note: string, progress: (m:
     warnings.push(`Có ${need.size} trang cần title/meta, chỉ đề xuất cho ${MAX_REWRITE} trang giá trị cao nhất.`);
     for (const u of pages.filter((x) => need.has(x.url)).slice(MAX_REWRITE)) need.delete(u.url);
   }
+
+  // Các bước làm chi tiết theo loại website (AI viết một lần rồi dùng lại)
+  const siteKind = await detectProjectSiteKind(projectId);
+  const stepIds = items.map((i) => i.id).filter(Boolean) as string[];
+  if (features.claude) {
+    await progress("AI đang viết các bước thực hiện");
+    await ensureSteps(projectId, siteKind, stepIds).catch(() => warnings.push("Chưa viết được các bước chi tiết, đang dùng hướng dẫn chung."));
+  }
+  const steps = await loadSteps(siteKind, stepIds);
+  const guideOf = (i: Item) => (i.id ? CHECK_GUIDE[i.id] : i.kind === "title" ? CHECK_GUIDE.title_duplicate : CHECK_GUIDE.meta_desc_missing);
 
   let rewrites = new Map<string, Rewrite>();
   let summary: { overview: string; first_steps: string[] } | null = null;
@@ -211,7 +200,12 @@ export async function buildFixDoc(projectId: number, note: string, progress: (m:
   }
 
   main.forEach((i, n) => {
-    md.push(`### ${n + 1}. ${i.title}`, "", `**Vì sao cần sửa:** ${i.why}`, "", `**Cách sửa:** ${i.fix}`, "");
+    const own = i.id ? steps.get(i.id) : undefined;
+    const guide = guideOf(i);
+    md.push(`### ${n + 1}. ${i.title}`, "", `**Vì sao cần sửa:** ${i.why}`, "");
+    if (own?.length) md.push("**Các bước thực hiện:**", "", ...own.map((x, k) => `${k + 1}. ${x}`), "");
+    else md.push(`**Cách sửa:** ${i.fix}`, "");
+    if (guide) md.push(`**Cách kiểm tra đã sửa xong:** ${guide.verify}`, "", `**Người thực hiện:** ${OWNER_LABEL[guide.owner]}`, "");
     const withUrl = i.rows.filter((r) => r.page_url);
     if (!withUrl.length) {
       const d = i.rows.map((r) => detailText(r.details)).filter(Boolean);

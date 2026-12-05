@@ -26,13 +26,31 @@ export async function createProject(fd: FormData) {
     returning id`;
   const comps = String(fd.get("competitors") ?? "").split(/[\n,]/).map((s) => s.trim()).filter(Boolean);
   for (const c of comps) await sql`insert into competitors (project_id, domain) values (${p.id}, ${normDomain(c)}) on conflict do nothing`;
-  // KPI mặc định theo proposal mẫu: tháng 4, 6, 8
-  for (const [mi, t5, t10] of [[4, 5, 20], [6, 15, 40], [8, 30, 60]]) {
-    await sql`insert into kpi_targets (project_id, month_index, top5_pct, top10_pct) values (${p.id}, ${mi}, ${t5}, ${t10}) on conflict do nothing`;
-  }
+  if (fd.get("stage") === "prospect") await sql`update projects set ${sql(PROSPECT_DEFAULTS)} where id = ${p.id}`;
+  else await defaultKpis(p.id);
   if (fd.get("run_audit")) await enqueue("audit.run", p.id);
   revalidatePath("/", "layout");
   redirect(`/p/${p.id}`);
+}
+
+// Khách tiềm năng: không chạy định kỳ, quét gọn, hạn mức nhỏ
+const PROSPECT_DEFAULTS = { stage: "prospect", audit_schedule: "off", rank_schedule: "off", max_pages: 150, monthly_budget_usd: 5 };
+
+// KPI mặc định theo proposal mẫu: tháng 4, 6, 8
+async function defaultKpis(pid: number) {
+  for (const [mi, t5, t10] of [[4, 5, 20], [6, 15, 40], [8, 30, 60]]) {
+    await sql`insert into kpi_targets (project_id, month_index, top5_pct, top10_pct) values (${pid}, ${mi}, ${t5}, ${t10}) on conflict do nothing`;
+  }
+}
+
+/** Khách tiềm năng đã ký: bật các việc định kỳ và KPI. */
+export async function convertToClient(fd: FormData) {
+  const id = Number(fd.get("id"));
+  await sql`update projects set stage = 'client', audit_schedule = 'weekly', rank_schedule = 'weekly', max_pages = greatest(max_pages, 500),
+    monthly_budget_usd = greatest(monthly_budget_usd, 20), start_date = current_date where id = ${id} and stage = 'prospect'`;
+  await defaultKpis(id);
+  revalidatePath("/", "layout");
+  redirect(`/p/${id}`);
 }
 
 export async function updateProject(fd: FormData) {

@@ -11,7 +11,8 @@ import { GROUPS, type Group } from "@/lib/checks/types";
 import { PageHead, Card, Stat, Bar, fmtNum, fmtPct, fmtDate, fmtUsd } from "@/components/ui";
 import { JobList } from "@/components/JobList";
 import { SubmitButton } from "@/components/SubmitButton";
-import { runAudit } from "../../actions";
+import { runAudit, convertToClient } from "../../actions";
+import { nextSteps } from "@/lib/next-steps";
 
 function isoDaysAgo(n: number) {
   return new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
@@ -37,22 +38,48 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
   const score = run?.score == null ? null : Number(run.score);
   const band = scoreBand(score);
   const month = contractMonth(p);
+  const steps = await nextSteps(p);
+  const current = steps.find((x) => !x.done && !x.blocked);
+  const prospect = p.stage === "prospect";
 
   return (
     <>
       <PageHead
         title={p.name}
-        sub={`${p.domain} · ${p.country}, ${p.language_code}, ${p.device} · tháng thứ ${month} của hợp đồng (bắt đầu ${fmtDate(p.start_date)})`}
+        sub={prospect ? `${p.domain} · Khách tiềm năng, chỉ dùng dữ liệu công khai` : `${p.domain} · ${p.country}, ${p.language_code}, ${p.device} · tháng thứ ${month} của hợp đồng (bắt đầu ${fmtDate(p.start_date)})`}
         actions={
-          <form action={runAudit} className="inline-form">
-            <input type="hidden" name="projectId" value={p.id} />
-            <SubmitButton className="btn">Chạy audit</SubmitButton>
-          </form>
+          <>
+            {prospect && (
+              <form action={convertToClient} className="inline-form">
+                <input type="hidden" name="id" value={p.id} />
+                <SubmitButton className="btn" confirm="Chuyển thành khách đang làm? Tool sẽ bắt đầu quét hằng tuần và theo dõi KPI.">Khách đã ký: chuyển thành khách đang làm</SubmitButton>
+              </form>
+            )}
+            <form action={runAudit} className="inline-form">
+              <input type="hidden" name="projectId" value={p.id} />
+              <SubmitButton className="btn">Quét lại website</SubmitButton>
+            </form>
+          </>
         }
       />
 
+      <Card title={current ? `Việc tiếp theo: ${current.title}` : "Đã xong các bước thiết lập"} className="mb">
+        <ol className="next-steps">
+          {steps.map((x) => (
+            <li key={x.id} className={x.done ? "done" : x === current ? "now" : ""}>
+              <span className="tick">{x.done ? "✓" : ""}</span>
+              <span>
+                <span className="t">{x.title}</span>
+                <span className="small muted"> · {x.blocked && !x.done ? `${x.blocked}. ` : ""}{x.detail}</span>
+              </span>
+              <Link className={`btn sm ${x === current ? "primary" : ""}`} href={x.blocked && !x.done ? "/setup" : x.href}>{x.blocked && !x.done ? "Xem cách kết nối" : x.cta}</Link>
+            </li>
+          ))}
+        </ol>
+      </Card>
+
       <div className={`notice ${direction.tone === "good" ? "good" : direction.tone === "bad" ? "bad" : "warn"} mb`}>
-        <strong>Hướng đề xuất: {direction.title}.</strong> {direction.detail} <Link href={`/p/${p.id}/roadmap`}>Mở Roadmap</Link>
+        <strong>Hướng đề xuất: {direction.title}.</strong> {direction.detail} <Link href={`/p/${p.id}/roadmap`}>Mở đề xuất</Link>
       </div>
 
       <div className="grid grid-4">
@@ -61,7 +88,7 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
           <div className={`score-big ${band.tone}`}>{score === null ? "–" : fmtNum(score)}</div>
           <div className="hint">{run ? `${band.label} · độ phủ ${fmtNum(run.coverage)}% · ${fmtDate(run.finished_at)}` : "Chưa audit"}</div>
         </Link>
-        <Stat
+        {!prospect && <><Stat
           label="Top 10 hiện tại"
           value={kpi.hasData ? fmtPct(kpi.current.top10Pct) : "–"}
           hint={kpi.next ? `Mốc tháng ${kpi.next.month_index}: ${fmtPct(kpi.next.top10_pct)} Top 10` : "Chưa đặt KPI"}
@@ -77,7 +104,7 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
           label="Lượt nhấp từ Google (28 ngày)"
           value={traffic.gsc ? fmtNum(traffic.gsc.clicks) : "–"}
           hint={traffic.gsc ? `${fmtNum(traffic.gsc.impressions)} hiển thị · CTR ${fmtPct(traffic.gsc.ctr, 1)}` : p.gsc_property ? "Chờ đồng bộ Search Console" : <Link href={`/p/${p.id}/google`}>Kết nối Search Console →</Link>}
-        />
+        /></>}
       </div>
 
       <div className="grid grid-2 mt">
@@ -99,7 +126,7 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
         <Card title="Tình hình các mảng">
           <table>
             <tbody>
-              <tr><td>Roadmap</td><td>{stats.proposed ?? 0} chờ duyệt · {stats.approved ?? 0} đã duyệt · {stats.in_progress ?? 0} đang làm · {stats.done ?? 0} xong</td><td><Link href={`/p/${p.id}/roadmap`}>Mở</Link></td></tr>
+              <tr><td>Đề xuất</td><td>{stats.proposed ?? 0} chờ duyệt · {stats.approved ?? 0} đã duyệt · {stats.in_progress ?? 0} đang làm · {stats.done ?? 0} xong</td><td><Link href={`/p/${p.id}/roadmap`}>Mở</Link></td></tr>
               <tr><td>Từ khóa</td><td>{counts.kw_approved} đã duyệt / {counts.kw_total} · {counts.clusters} cụm</td><td><Link href={`/p/${p.id}/keywords`}>Mở</Link></td></tr>
               <tr><td>Thứ hạng</td><td>{kpi.hasData ? `${kpi.current.top10}/${kpi.current.tracked} từ khóa Top 10 · đo gốc ${fmtDate(kpi.baselineAt)}` : "Chưa đo"}</td><td><Link href={`/p/${p.id}/rank`}>Mở</Link></td></tr>
               <tr><td>Nội dung</td><td>{counts.content_wip} đang làm · {counts.content_pub} đã đăng</td><td><Link href={`/p/${p.id}/content`}>Mở</Link></td></tr>
@@ -118,7 +145,7 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
         </div>
       )}
 
-      <Card title="Job gần đây" className="mt">
+      <Card title="Việc tool đang chạy" className="mt">
         <JobList projectId={p.id} />
       </Card>
     </>

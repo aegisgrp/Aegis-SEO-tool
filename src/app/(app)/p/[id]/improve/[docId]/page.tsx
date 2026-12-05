@@ -21,7 +21,7 @@ export default async function FixDocPage({ params, searchParams }: { params: Pro
     <>
       <PageHead
         title={`Đề xuất sửa web #${d.id}`}
-        crumbs={[{ href: `/p/${p.id}/improve`, label: "Đề xuất sửa web" }]}
+        crumbs={[{ href: `/p/${p.id}/roadmap`, label: "Đề xuất và lộ trình" }, { href: `/p/${p.id}/improve`, label: "File sửa web" }]}
         actions={
           d.status === "done" ? (
             <>

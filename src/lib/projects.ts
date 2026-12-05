@@ -21,6 +21,8 @@ export type Project = {
   brand_name: string | null;
   logo_url: string | null;
   notes: string | null;
+  stage: "client" | "prospect";
+  industry: string | null;
   created_at: Date;
 };
 

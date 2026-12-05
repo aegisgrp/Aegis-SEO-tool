@@ -12,6 +12,8 @@ export type JobType =
   | "content.brief"
   | "content.score"
   | "content.fixdoc"
+  | "recommend.steps"
+  | "proposal.build"
   | "authority.backlinks"
   | "authority.verify_links"
   | "report.generate"

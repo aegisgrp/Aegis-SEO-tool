@@ -4,7 +4,8 @@ import { enqueue, hasActiveJob } from "@/lib/jobs";
 
 /** Mỗi phút: xếp lịch các việc định kỳ cho từng project. */
 export async function scheduleDue() {
-  const projects = await sql`select * from projects`;
+  // Khách tiềm năng không chạy việc định kỳ
+  const projects = await sql`select * from projects where stage = 'client'`;
   for (const p of projects) {
     // Audit tuần / tháng
     if (p.audit_schedule !== "off") {

@@ -21,7 +21,7 @@ export default async function Settings({ params, searchParams }: { params: Promi
 
   return (
     <>
-      <PageHead title="Cài đặt project" sub={p.name} />
+      <PageHead title="Cài đặt" sub={`${p.name} · ${p.stage === "prospect" ? "Khách tiềm năng" : "Khách đang làm"}`} />
       {saved && <div className="notice good mb">Đã lưu.</div>}
       <form action={updateProject}>
         <input type="hidden" name="id" value={p.id} />

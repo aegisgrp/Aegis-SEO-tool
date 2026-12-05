@@ -22,56 +22,10 @@ import { SITE_KINDS, detectSiteKind, devMessage, type SiteKind, type TagCheck } 
 import { PageHead, Card, Badge, NeedsSetup } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
 import { CopyButton } from "@/components/CopyButton";
+import { msgGsc, msgGa4, msgDns, msgMeta } from "@/lib/client-requests";
 import { useGscProperty, useGa4Property, disconnectGoogle, startVerification, cancelVerification, finishVerification, ga4Tag } from "./actions";
 
 type Tab = "share" | "create";
-
-function msgGsc(domain: string, email: string) {
-  return `Chào anh/chị, để Aegis theo dõi và báo cáo hiệu quả SEO của website ${domain}, anh/chị giúp em cấp quyền XEM dữ liệu Google Search Console nhé. Quyền này chỉ để đọc số liệu, không sửa được gì trên website.
-
-Cách làm (khoảng 1 phút):
-1. Mở https://search.google.com/search-console bằng tài khoản Google đang quản lý website.
-2. Chọn đúng website ${domain} ở ô góc trên bên trái.
-3. Bấm Cài đặt (Settings) ở menu trái → Người dùng và quyền (Users and permissions).
-4. Bấm nút "Thêm người dùng" (Add user) ở góc phải.
-5. Dán email: ${email}
-   (đây là tài khoản kỹ thuật của hệ thống báo cáo Aegis)
-6. Quyền: chọn "Bị hạn chế" (Restricted) → bấm Thêm.
-
-Lưu ý: chỉ tài khoản có quyền Chủ sở hữu (Owner) mới thấy nút "Thêm người dùng". Xong anh/chị nhắn em một tiếng là được ạ. Cảm ơn anh/chị!`;
-}
-
-function msgGa4(domain: string, email: string) {
-  return `Chào anh/chị, để Aegis đo lượt truy cập và chuyển đổi từ Google cho website ${domain}, anh/chị giúp em cấp quyền XEM Google Analytics 4 nhé (chỉ đọc số liệu):
-
-1. Mở https://analytics.google.com bằng tài khoản Google đang quản lý Analytics, chọn đúng website ${domain}.
-2. Bấm biểu tượng bánh răng "Quản trị" (Admin) ở góc dưới bên trái.
-3. Ở cột Thuộc tính (Property), bấm "Quản lý quyền truy cập thuộc tính" (Property access management).
-4. Bấm dấu + ở góc trên bên phải → "Thêm người dùng" (Add users).
-5. Dán email: ${email}
-6. Bỏ chọn "Thông báo cho người dùng mới qua email", vai trò chọn "Người xem" (Viewer) → bấm Thêm.
-
-Xong anh/chị nhắn em là được ạ. Cảm ơn anh/chị!`;
-}
-
-function msgDns(host: string, token: string) {
-  return `Chào anh/chị, nhờ anh/chị thêm giúp em một bản ghi DNS cho tên miền ${host}. Bản ghi này chỉ dùng để xác minh với Google Search Console, không ảnh hưởng website hay email.
-
-- Loại (Type): TXT
-- Tên / Host: @   (một số trang ghi là để trống hoặc ${host})
-- Giá trị (Value): ${token}
-- TTL: để mặc định
-
-Giữ nguyên các bản ghi TXT đang có, chỉ thêm mới. Thêm xong anh/chị nhắn em, thường 5 đến 30 phút là có hiệu lực. Cảm ơn anh/chị!`;
-}
-
-function msgMeta(origin: string, tag: string) {
-  return `Chào anh/chị, nhờ anh/chị (hoặc đội làm web) chèn giúp em đoạn mã sau vào phần <head> của trang chủ ${origin} để xác minh với Google Search Console. Đoạn mã không hiển thị và không ảnh hưởng giao diện:
-
-${tag}
-
-Nếu website dùng WordPress có plugin Yoast SEO hoặc Rank Math: vào phần cài đặt của plugin, mục "Webmaster Tools" / "Google verification", dán phần mã trong content="...". Xong anh/chị nhắn em ạ. Cảm ơn anh/chị!`;
-}
 
 const metaContent = (tag: string) => tag.match(/content="([^"]+)"/)?.[1] ?? tag;
 

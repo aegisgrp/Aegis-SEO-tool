@@ -10,6 +10,7 @@ import { runChecks, computeScores } from "@/lib/checks/engine";
 import { isIndexable, CHECK_MAP } from "@/lib/checks/registry";
 import { GROUPS, type AuditContext, type Need } from "@/lib/checks/types";
 import { syncAuditTasks } from "@/lib/roadmap";
+import { detectProjectSiteKind, ensureSteps } from "@/lib/recommendations";
 import type { Handler } from "../types";
 
 export const auditRun: Handler = async (job, ctx) => {
@@ -205,6 +206,11 @@ export const auditRun: Handler = async (job, ctx) => {
       where id = ${runId}`;
 
     await syncAuditTasks(projectId, results);
+    // Viết sẵn các bước làm theo loại website cho những lỗi vừa tìm thấy (không chặn audit nếu lỗi)
+    try {
+      const kind = await detectProjectSiteKind(projectId);
+      await ensureSteps(projectId, kind, results.filter((r) => r.triggered && CHECK_MAP.get(r.id)?.severity !== "notice").map((r) => r.id));
+    } catch { /* bỏ qua */ }
     await ctx.progress(`Xong: ${pages.length} trang, điểm ${scores.score ?? "chưa chấm"}`);
   } catch (e: any) {
     await sql`update crawl_runs set status = 'failed', finished_at = now(), error = ${String(e.message ?? e)} where id = ${runId}`;
