@@ -22,6 +22,14 @@ export default async function Setup() {
           </ol>
           <p className="small faint">Ước tính: đo 200 từ khóa mỗi tuần khoảng 0,5 USD/tháng; nghiên cứu từ khóa ban đầu 5 đến 15 USD/khách.</p>
         </Card>
+        <Card title="ScrapeCreators: số liệu công khai của Facebook, Instagram, TikTok, YouTube, LinkedIn" actions={<Status ok={features.scrapecreators} />}>
+          <ol className="small">
+            <li>Đăng ký tại scrapecreators.com. Tài khoản mới có 100 credit miễn phí để thử.</li>
+            <li>Vào trang tài khoản, sao chép API key.</li>
+            <li>Điền <code>SCRAPECREATORS_API_KEY</code> trong .env rồi khởi động lại app và worker.</li>
+          </ol>
+          <p className="small faint">Mỗi lần quét một thương hiệu dùng khoảng 5 đến 15 credit. Gói 47 USD có 25.000 credit, không hết hạn. Zalo OA và Google Maps nhập số tay. Riêng YouTube: nếu bật <strong>YouTube Data API v3</strong> trong Google Cloud (cùng project với service account) thì tool lấy được cả lượt thích và bình luận, không tốn credit.</p>
+        </Card>
         <Card title="Google service account: Search Console và GA4" actions={<Status ok={features.google} />}>
           <ol className="small">
             <li>Vào console.cloud.google.com, tạo project (ví dụ "seo-workbench").</li>

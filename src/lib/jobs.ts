@@ -14,6 +14,8 @@ export type JobType =
   | "content.fixdoc"
   | "recommend.steps"
   | "proposal.build"
+  | "brand.discover"
+  | "brand.scan"
   | "authority.backlinks"
   | "authority.verify_links"
   | "report.generate"

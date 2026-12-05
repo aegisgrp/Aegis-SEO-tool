@@ -85,6 +85,7 @@ export default async function Settings({ params, searchParams }: { params: Promi
             </Card>
             <Card title="Báo cáo">
               <div className="field"><label>Tên thương hiệu trên báo cáo</label><input name="brand_name" defaultValue={p.brand_name ?? ""} /></div>
+              <div className="field"><label>Ngành nghề (AI dùng khi viết nhận định)</label><input name="industry" defaultValue={p.industry ?? ""} placeholder="Ví dụ: công ty luật" /></div>
               <div className="field"><label>URL logo khách</label><input name="logo_url" defaultValue={p.logo_url ?? ""} /></div>
             </Card>
           </div>

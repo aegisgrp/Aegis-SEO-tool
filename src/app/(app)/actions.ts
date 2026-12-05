@@ -20,9 +20,9 @@ function marketFields(fd: FormData) {
 export async function createProject(fd: FormData) {
   const m = marketFields(fd);
   const [p] = await sql`
-    insert into projects (name, domain, country, location_code, language_code, device, start_date, brand_name)
+    insert into projects (name, domain, country, location_code, language_code, device, start_date, brand_name, industry)
     values (${String(fd.get("name"))}, ${normDomain(String(fd.get("domain")))}, ${m.country}, ${m.location_code}, ${m.language_code},
-      ${String(fd.get("device") ?? "mobile")}, ${String(fd.get("start_date") || new Date().toISOString().slice(0, 10))}, ${String(fd.get("brand_name") || "") || null})
+      ${String(fd.get("device") ?? "mobile")}, ${String(fd.get("start_date") || new Date().toISOString().slice(0, 10))}, ${String(fd.get("brand_name") || "") || null}, ${String(fd.get("industry") || "").trim().slice(0, 120) || null})
     returning id`;
   const comps = String(fd.get("competitors") ?? "").split(/[\n,]/).map((s) => s.trim()).filter(Boolean);
   for (const c of comps) await sql`insert into competitors (project_id, domain) values (${p.id}, ${normDomain(c)}) on conflict do nothing`;
@@ -72,6 +72,7 @@ export async function updateProject(fd: FormData) {
       audit_schedule = ${String(fd.get("audit_schedule") || "weekly")},
       rank_schedule = ${String(fd.get("rank_schedule") || "weekly")},
       brand_name = ${String(fd.get("brand_name") || "") || null},
+      industry = ${String(fd.get("industry") || "").trim().slice(0, 120) || null},
       logo_url = ${String(fd.get("logo_url") || "") || null},
       notes = ${String(fd.get("notes") || "") || null}
     where id = ${id}`;

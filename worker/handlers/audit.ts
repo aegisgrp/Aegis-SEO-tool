@@ -11,6 +11,8 @@ import { isIndexable, CHECK_MAP } from "@/lib/checks/registry";
 import { GROUPS, type AuditContext, type Need } from "@/lib/checks/types";
 import { syncAuditTasks } from "@/lib/roadmap";
 import { detectProjectSiteKind, ensureSteps } from "@/lib/recommendations";
+import { collectSocialLinks } from "@/lib/social/discover";
+import { enqueue } from "@/lib/jobs";
 import type { Handler } from "../types";
 
 export const auditRun: Handler = async (job, ctx) => {
@@ -174,6 +176,7 @@ export const auditRun: Handler = async (job, ctx) => {
       checks: results,
       available: [...available],
       psi_errors: [...new Set(psiErrors)].slice(0, 3),
+      social_links: collectSocialLinks(crawl.pages.values()),
     };
 
     // AI tóm tắt cho khách (nếu có key)
@@ -211,6 +214,9 @@ export const auditRun: Handler = async (job, ctx) => {
       const kind = await detectProjectSiteKind(projectId);
       await ensureSteps(projectId, kind, results.filter((r) => r.triggered && CHECK_MAP.get(r.id)?.severity !== "notice").map((r) => r.id));
     } catch { /* bỏ qua */ }
+    // Lần quét đầu: tự tìm kênh mạng xã hội từ website (miễn phí) để người dùng xác nhận
+    const [known] = await sql`select count(*)::int as n from social_profiles where project_id = ${projectId}`.catch(() => [{ n: 1 }]);
+    if (!known.n) await enqueue("brand.discover", projectId);
     await ctx.progress(`Xong: ${pages.length} trang, điểm ${scores.score ?? "chưa chấm"}`);
   } catch (e: any) {
     await sql`update crawl_runs set status = 'failed', finished_at = now(), error = ${String(e.message ?? e)} where id = ${runId}`;

@@ -16,6 +16,8 @@ const LABEL: Record<string, string> = {
   "content.fixdoc": "Soạn đề xuất sửa web",
   "recommend.steps": "Viết các bước thực hiện",
   "proposal.build": "Soạn proposal",
+  "brand.discover": "Tìm kênh mạng xã hội",
+  "brand.scan": "Quét thương hiệu",
   "authority.backlinks": "Lấy backlink",
   "authority.verify_links": "Kiểm link đã đặt",
   "report.generate": "Tạo báo cáo",

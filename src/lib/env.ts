@@ -15,6 +15,9 @@ export const env = {
   dfsLogin: process.env.DATAFORSEO_LOGIN || "",
   dfsPassword: process.env.DATAFORSEO_PASSWORD || "",
   psiKey: process.env.PAGESPEED_API_KEY || "",
+  scrapeCreatorsKey: process.env.SCRAPECREATORS_API_KEY || "",
+  /** Đặt SOCIAL_FIXTURES=1 để quét mạng xã hội bằng dữ liệu mẫu (không tốn credit), dùng khi thử nghiệm. */
+  socialFixtures: process.env.SOCIAL_FIXTURES === "1",
   googleSaJson: process.env.GOOGLE_SERVICE_ACCOUNT_JSON || "",
   googleSaFile: process.env.GOOGLE_SERVICE_ACCOUNT_FILE || "",
   userAgent: process.env.CRAWLER_USER_AGENT || "SEOWorkbenchBot/0.1 (+internal audit)",
@@ -26,6 +29,9 @@ export const features = {
   },
   get dataforseo() {
     return Boolean(env.dfsLogin && env.dfsPassword);
+  },
+  get scrapecreators() {
+    return Boolean(env.scrapeCreatorsKey) || env.socialFixtures;
   },
   get google() {
     return Boolean(env.googleSaJson || env.googleSaFile);

@@ -16,7 +16,7 @@ const firstSentence = (s: string) => {
   return (m ? m[0] : s).trim();
 };
 const sc = (n: number | null) => (n == null ? "chưa chấm" : n.toLocaleString("vi-VN", { maximumFractionDigits: 1 }));
-const num = (n: number | null, suffix = "") => (n == null ? "Chưa có" : `${n.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}${suffix}`);
+const num = (n: number | null, suffix = "") => (n == null ? "–" : `${n.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}${suffix}`);
 const showUrl = (u: string) => {
   try {
     const x = new URL(u);
@@ -133,15 +133,17 @@ const BUILD: Record<string, Builder> = {
     if (!b || (!b.platforms.length && !b.missing.length)) return null;
     const out: Block[] = [];
     if (d.narrative?.social) out.push({ t: "p", text: d.narrative.social });
-    if (b.platforms.length) {
+    // Google Maps thuộc mục "Thương hiệu trên Google", không đưa vào bảng mạng xã hội
+    const chans = b.platforms.filter((p) => p.platform !== "gmaps");
+    if (chans.length) {
       out.push({
         t: "table",
         head: ["Kênh", "Người theo dõi", "Bài mỗi tháng", "Tỷ lệ tương tác", "Mốc tham chiếu", "Điểm"],
         widths: [20, 17, 15, 17, 17, 14],
-        rows: b.platforms.map((p) => [p.label, num(p.followers), num(p.postsPerMonth), num(p.engagementRate, "%"), num(p.benchmark, "%"), p.score == null ? "Chưa chấm" : `${sc(p.score)}/100`]),
+        rows: chans.map((p) => [p.label, num(p.followers), num(p.postsPerMonth), num(p.engagementRate, "%"), num(p.benchmark, "%"), p.score == null ? "Chưa chấm" : `${sc(p.score)}/100`]),
       });
       out.push({ t: "p", muted: true, text: "Tỷ lệ tương tác tính bằng tổng tương tác trung bình mỗi bài chia cho số người theo dõi. Mốc tham chiếu là số trung bình toàn cầu năm 2026, dùng để định hướng." });
-      for (const p of b.platforms) {
+      for (const p of chans) {
         if (!p.notes.length) continue;
         out.push({ t: "h3", text: p.label }, { t: "list", items: p.notes });
       }
@@ -169,7 +171,7 @@ const BUILD: Record<string, Builder> = {
     if (!b.brandSearch.length && !b.reviews && !recs.length) return null;
     const out: Block[] = [{ t: "p", text: `Phần này xem khách hàng thấy gì khi tìm tên "${d.client.brand}" trên Google và Google Maps.` }];
     if (b.brandSearch.length) out.push({ t: "table", head: ["Hạng mục", "Hiện trạng"], widths: [38, 62], rows: b.brandSearch.map((x) => [x.label, x.value]) });
-    if (b.reviews) out.push({ t: "p", label: "Đánh giá trên Google Maps:", text: b.reviews.rating == null ? "Chưa có số liệu." : `${b.reviews.rating.toLocaleString("vi-VN")} sao từ ${num(b.reviews.count)} đánh giá (${b.reviews.source}).` });
+    if (b.reviews) out.push({ t: "p", label: "Đánh giá trên Google Maps:", text: b.reviews.rating == null ? "Chưa có số liệu." : `${b.reviews.rating.toLocaleString("vi-VN")} sao từ ${b.reviews.count == null ? "chưa rõ số" : num(b.reviews.count)} đánh giá (${b.reviews.source}).` });
     if (recs.length) {
       out.push({ t: "h2", text: "Đề xuất cho thương hiệu" });
       for (const r of recs.slice(0, 8)) out.push(...recDetail(r));
