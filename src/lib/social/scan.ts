@@ -201,7 +201,7 @@ export async function runBrandScan(projectId: number, scanId: number, progress: 
   const missing = PLATFORM_ORDER.filter((x) => !present.has(x));
 
   let review: Review | null = null;
-  if (features.claude) {
+  if (features.ai) {
     await progress("AI đọc nội dung bài đăng");
     review = await reviewContent(projectId, brand, p.industry, chs, { region: p.region, bench }).catch(() => null);
   }

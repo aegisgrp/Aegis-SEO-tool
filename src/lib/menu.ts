@@ -47,6 +47,7 @@ export const ADMIN_MENU = [
   { path: "/jobs", label: "Việc đang chạy" },
   { path: "/usage", label: "Chi phí API" },
   { path: "/setup", label: "Kết nối dữ liệu" },
+  { path: "/models", label: "Mô hình AI" },
   { path: "/agency", label: "Thông tin agency" },
   { path: "/users", label: "Người dùng" },
 ];

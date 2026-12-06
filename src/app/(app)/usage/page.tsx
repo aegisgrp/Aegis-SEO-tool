@@ -16,7 +16,7 @@ export default async function Usage() {
   const total = byProvider.reduce((s, r) => s + num(r.cost), 0);
   return (
     <>
-      <PageHead title="Chi phí API" sub={`Tháng này: ${fmtUsd(total)}. Mỗi lần gọi DataForSEO, Claude, Google đều được ghi lại.`} />
+      <PageHead title="Chi phí API" sub={`Tháng này: ${fmtUsd(total)}. Mỗi lần gọi DataForSEO, AI, Google đều được ghi lại. Lượt AI chạy bằng gói đăng ký ghi 0 USD.`} />
       <div className="grid grid-2">
         <Card title="Theo project (so với hạn mức tháng)">
           <table>

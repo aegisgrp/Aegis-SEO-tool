@@ -3,7 +3,7 @@ import { sql } from "../db";
 import { fetchUrl } from "../connectors/http";
 import { parsePage, normalizeText, sameSite } from "../crawler/parse";
 import { dfsEnabled, serpLive, type Serp } from "../connectors/dataforseo";
-import { askClaude } from "../connectors/claude";
+import { askAI } from "../ai";
 import { isQuestion, jaccard, tokenSet, tokens } from "./text";
 
 export type BriefOutlineItem = { h2: string; h3: string[]; notes: string };
@@ -194,7 +194,7 @@ export async function generateBrief(projectId: number, keyword: string, extraUrl
     cta: z.string(),
   });
   try {
-    const ai = await askClaude({
+    const ai = await askAI({
       projectId,
       operation: "content.brief",
       system:

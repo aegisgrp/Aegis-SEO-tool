@@ -138,9 +138,9 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
         </Card>
       </div>
 
-      {(!features.dataforseo || !features.google || !features.claude) && (
+      {(!features.dataforseo || !features.google || !features.ai) && (
         <div className="notice mt">
-          Đang chạy thiếu: {[!features.dataforseo && "DataForSEO (từ khóa, thứ hạng, backlink)", !features.google && "Google service account (Search Console, GA4)", !features.claude && "Claude API (brief, giải thích, tóm tắt)"].filter(Boolean).join("; ")}.{" "}
+          Đang chạy thiếu: {[!features.dataforseo && "DataForSEO (từ khóa, thứ hạng, backlink)", !features.google && "Google service account (Search Console, GA4)", !features.ai && "AI (brief, giải thích, tóm tắt), kết nối ở trang Mô hình AI"].filter(Boolean).join("; ")}.{" "}
           <Link href="/setup">Xem cách kết nối</Link>
         </div>
       )}

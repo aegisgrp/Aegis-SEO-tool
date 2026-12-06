@@ -1,4 +1,5 @@
 import { sql } from "./db";
+import { currentActor } from "./ai/actor";
 
 export type JobType =
   | "audit.run"
@@ -28,9 +29,11 @@ export async function enqueue(
   payload: Record<string, unknown> = {},
   runAfter?: Date,
 ): Promise<number> {
+  // Ghi lại ai bấm chạy (trống = lịch tự động). Job do job khác tạo ra thì giữ người yêu cầu ban đầu.
+  const { email } = await currentActor();
   const [row] = await sql`
-    insert into jobs (type, project_id, payload, run_after)
-    values (${type}, ${projectId}, ${sql.json(payload as any)}, ${runAfter ?? new Date()})
+    insert into jobs (type, project_id, payload, run_after, requested_by)
+    values (${type}, ${projectId}, ${sql.json(payload as any)}, ${runAfter ?? new Date()}, ${email})
     returning id`;
   return row.id;
 }

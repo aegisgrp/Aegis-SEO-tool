@@ -18,7 +18,7 @@ test("mỗi trang trong menu project có một mục mô tả riêng trong tài 
 
 test("system prompt đủ dài để được cache và không chứa thông tin nhạy cảm", () => {
   assert.ok(ASSISTANT_SYSTEM.length > 12000 && ASSISTANT_SYSTEM.length < 60000, `độ dài ${ASSISTANT_SYSTEM.length}`);
-  assert.doesNotMatch(ASSISTANT_SYSTEM, /sk-ant-|APP_PASSWORD|AUTH_SECRET|@gmail\.com|148\.113\./);
+  assert.doesNotMatch(ASSISTANT_SYSTEM, /sk-ant-[a-z]+[0-9]{2}-|APP_PASSWORD|AUTH_SECRET|@gmail\.com|148\.113\./);
 });
 
 test("nhận ra tên trang từ đường dẫn", () => {

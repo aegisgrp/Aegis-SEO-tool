@@ -1,4 +1,4 @@
-// Phần nhận định dựng sẵn, dùng khi chưa có Claude API.
+// Phần nhận định dựng sẵn, dùng khi chưa kết nối AI.
 import { scoreWord } from "./theme";
 import type { Narrative, ProposalData } from "./types";
 

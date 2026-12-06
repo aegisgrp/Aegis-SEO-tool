@@ -1,6 +1,6 @@
 // AI đọc nội dung bài đăng để nhận xét giọng văn, chủ đề và gợi ý việc nên làm trên từng kênh.
 import { z } from "zod";
-import { askClaude } from "../connectors/claude";
+import { askAI } from "../ai";
 import { PLATFORMS, type Metrics, type Platform, type Post } from "./types";
 import { FROM_LABEL, GLOBAL, type Resolved } from "./benchmarks";
 
@@ -28,7 +28,7 @@ export async function reviewContent(projectId: number, brand: string, industry: 
     nguon_moc_so_sanh: bench[c.platform].erFrom ? `trung vị ${FROM_LABEL[bench[c.platform].erFrom!]}` : undefined,
     bai_dang: c.posts.filter((p) => p.text).slice(0, 12).map((p) => ({ ngay: p.date?.slice(0, 10), noi_dung: p.text.slice(0, 280), thich: p.likes, binh_luan: p.comments, chia_se: p.shares, luot_xem: p.views })),
   }));
-  const res = await askClaude({
+  const res = await askAI({
     projectId,
     operation: "brand.review",
     system:

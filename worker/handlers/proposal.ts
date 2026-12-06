@@ -21,7 +21,7 @@ export const proposalBuild: Handler = async (job, ctx) => {
     let data = prop.data as ProposalData | null;
     let aiUsed = Boolean(prop.ai_used);
     if (!data || !job.payload?.renderOnly) {
-      if (features.claude) {
+      if (features.ai) {
         await ctx.progress("Viết các bước thực hiện cho từng hạng mục");
         const kind = await detectProjectSiteKind(pid);
         const refs = await sql`select source_ref from tasks where project_id = ${pid} and source = 'audit' and source_ref is not null and status not in ('done','rejected')`;
@@ -30,7 +30,7 @@ export const proposalBuild: Handler = async (job, ctx) => {
       await ctx.progress("Thu thập dữ liệu");
       data = await collectProposalData(pid);
       if (!data.audit && !data.brand) throw new Error("Chưa có dữ liệu để soạn proposal. Quét website trước.");
-      if (features.claude) {
+      if (features.ai) {
         await ctx.progress("AI viết phần nhận định");
         data.narrative = await writeNarrative(pid, data, prop.note ?? "").catch(() => null);
       }

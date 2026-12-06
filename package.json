@@ -13,13 +13,14 @@
     "setup": "docker compose up -d db && tsx scripts/migrate.ts",
     "db:migrate": "tsx scripts/migrate.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/lib/checks/engine.test.ts src/lib/checks/guide.test.ts src/lib/proposal/proposal.test.ts src/lib/social/social.test.ts src/lib/opportunities/opportunities.test.ts src/lib/assistant/assistant.test.ts"
+    "test": "tsx --test src/lib/checks/engine.test.ts src/lib/checks/guide.test.ts src/lib/proposal/proposal.test.ts src/lib/social/social.test.ts src/lib/opportunities/opportunities.test.ts src/lib/assistant/assistant.test.ts src/lib/ai/ai.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
     "cheerio": "^1.2.0",
     "docx": "^9.16.2",
     "next": "^16.5.0",
+    "openai": "^7.71.0",
     "playwright": "^1.65.2",
     "postgres": "^4.2.0",
     "react": "^19.3.1",

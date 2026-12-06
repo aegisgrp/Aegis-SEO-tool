@@ -190,7 +190,7 @@ export default async function BrandPage({ params }: { params: Promise<{ id: stri
               <input type="hidden" name="pid" value={p.id} />
               <SubmitButton pendingText="Đang xếp hàng...">{scan ? "Quét lại" : "Quét thương hiệu"}</SubmitButton>
               <span className="small muted">
-                {confirmed.length === 0 ? "Cần xác nhận ít nhất một kênh ở Bước 1." : `${confirmed.length} kênh đã xác nhận${peerProfiles.length ? `, ${peerProfiles.length} kênh đối thủ` : ""}.${features.scrapecreators && credits ? ` Chi phí ước tính: ${credits} credit ScrapeCreators (khoảng ${vn(credits * CREDIT_USD, 3)} USD)${features.claude ? ", cộng phần AI nhận xét dưới 0,2 USD" : ""}.` : ""}`}
+                {confirmed.length === 0 ? "Cần xác nhận ít nhất một kênh ở Bước 1." : `${confirmed.length} kênh đã xác nhận${peerProfiles.length ? `, ${peerProfiles.length} kênh đối thủ` : ""}.${features.scrapecreators && credits ? ` Chi phí ước tính: ${credits} credit ScrapeCreators (khoảng ${vn(credits * CREDIT_USD, 3)} USD)${features.ai ? ", cộng phần AI nhận xét dưới 0,2 USD" : ""}.` : ""}`}
               </span>
             </form>
           </>

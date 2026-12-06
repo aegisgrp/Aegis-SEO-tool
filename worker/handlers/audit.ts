@@ -5,7 +5,7 @@ import { crawlSite } from "@/lib/crawler/crawl";
 import { closeBrowser } from "@/lib/crawler/render";
 import { runPageSpeed, type PsiResult } from "@/lib/connectors/pagespeed";
 import { gscInspectUrl, ga4KeyEventNames } from "@/lib/connectors/google";
-import { askClaude } from "@/lib/connectors/claude";
+import { askAI } from "@/lib/ai";
 import { runChecks, computeScores } from "@/lib/checks/engine";
 import { isIndexable, CHECK_MAP } from "@/lib/checks/registry";
 import { GROUPS, type AuditContext, type Need } from "@/lib/checks/types";
@@ -186,7 +186,7 @@ export const auditRun: Handler = async (job, ctx) => {
         .sort((a, b) => b.affectedValue - a.affectedValue)
         .slice(0, 12)
         .map((r) => `- ${CHECK_MAP.get(r.id)!.title}: ${r.affected} trang (${CHECK_MAP.get(r.id)!.severity})`);
-      const ai = await askClaude({
+      const ai = await askAI({
         projectId,
         operation: "audit.summary",
         system: "Bạn là chuyên gia SEO viết báo cáo cho chủ doanh nghiệp Việt Nam. Viết ngắn, rõ, không thuật ngữ khó, không phóng đại. Chỉ dùng số liệu được cung cấp.",

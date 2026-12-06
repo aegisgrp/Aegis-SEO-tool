@@ -8,7 +8,7 @@ type Msg = { role: "user" | "assistant"; content: string };
 const STORE = "sw-assistant-v1";
 
 // Đường dẫn trong app xuất hiện trong câu trả lời được biến thành link bấm được
-const PATH = /(\/p\/\d+(?:\/[a-z-]+)*|\/(?:setup|usage|jobs|agency|users|toolbox|projects\/new)\b)/;
+const PATH = /(\/p\/\d+(?:\/[a-z-]+)*|\/(?:setup|models|usage|jobs|agency|users|toolbox|projects\/new)\b)/;
 const TOKEN = new RegExp(`(\\*\\*[^*\\n]+\\*\\*)|${PATH.source}`, "g");
 
 function rich(line: string, key: string): ReactNode[] {

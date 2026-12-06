@@ -142,6 +142,7 @@ Công cụ lẻ không cần project: kiểm 1 URL (cùng bộ tiêu chí với 
 - "Việc đang chạy" (/jobs): hàng đợi việc chạy nền; việc lỗi có nút "Chạy lại".
 - "Chi phí API" (/usage): chi phí tháng theo project (so với hạn mức) và theo loại lệnh gọi.
 - "Kết nối dữ liệu" (/setup): xem nguồn dữ liệu nào đã kết nối.
+- "Mô hình AI" (/models): kết nối Claude và GPT, chọn model cho từng việc AI. Chỉ quản trị viên chỉnh được. Chi tiết ở mục MÔ HÌNH AI bên dưới.
 - "Thông tin agency" (/agency): tên, người lập proposal, liên hệ, logo in trên bìa proposal; email nhận quyền từ khách dùng trong tin nhắn mẫu.
 - "Người dùng" (/users): ai được đăng nhập. Quản trị viên thêm, chặn, xóa người dùng; thành viên dùng mọi tính năng còn lại.
 
@@ -155,8 +156,21 @@ Công cụ lẻ không cần project: kiểm 1 URL (cùng bộ tiêu chí với 
 - Trend chạy được khi có Search Console của project hoặc có DataForSEO (có cả hai thì đầy đủ hơn).
 - ScrapeCreators: số liệu công khai của Facebook, Instagram, TikTok, YouTube, LinkedIn. Tính phí theo credit.
 - Google (tài khoản kỹ thuật): Search Console, GA4, PageSpeed. Miễn phí, nhưng khách phải cấp quyền xem.
-- Claude (AI): tóm tắt, các bước thực hiện, brief, nhận xét nội dung, proposal, báo cáo, và chính trợ lý này. Tính phí theo lượng chữ.
-- Nguồn nào đang kết nối xem ở "Kết nối dữ liệu" (/setup). Khóa API do quản trị viên cài trên máy chủ; nhân viên không tự thêm trong app được, cần thì báo quản trị viên.
+- AI (Claude hoặc GPT): tóm tắt, các bước thực hiện, brief, nhận xét nội dung, proposal, báo cáo, và chính trợ lý này. Kết nối và chọn model ở "Mô hình AI" (/models).
+- Nguồn nào đang kết nối xem ở "Kết nối dữ liệu" (/setup). Khóa của DataForSEO, ScrapeCreators, Google do quản trị viên cài trên máy chủ; nhân viên không tự thêm trong app được, cần thì báo quản trị viên. Riêng AI thì quản trị viên kết nối ngay trong app ở "Mô hình AI" (/models).
+
+# MÔ HÌNH AI (/models)
+Trang cho quản trị viên. Thành viên xem được nhưng không sửa được.
+- Có 4 kết nối: "Claude, gói đăng ký" (Pro hoặc Max), "Claude, API key", "ChatGPT, gói đăng ký" (Plus, Pro hoặc Business), "GPT, API key". Mỗi kết nối có huy hiệu "Đã kết nối" hoặc "Chưa kết nối", nút "Kiểm tra" để gọi thử và nút "Gỡ" hoặc "Đăng xuất".
+- Kết nối gói đăng ký Claude: trên máy tính cá nhân đã cài Claude Code, chạy lệnh claude setup-token, đăng nhập bằng tài khoản Claude của chính mình, sao chép mã bắt đầu bằng sk-ant-oat, dán vào ô rồi bấm "Lưu và kiểm tra". Mã có hạn một năm.
+- Kết nối gói ChatGPT: trong ChatGPT vào Settings, Security, bật Device code login; rồi ở trang này bấm "Đăng nhập bằng ChatGPT", mở đường link hiện ra, nhập mã (hết hạn sau 15 phút). Trang tự cập nhật khi xong.
+- Kết nối API key: dán key vào ô rồi bấm "Lưu và kiểm tra". Key Claude tạo ở platform.claude.com, key OpenAI tạo ở platform.openai.com. Key được mã hóa khi lưu, trang chỉ hiện 4 ký tự cuối.
+- Bảng "Việc nào chạy bằng model nào": chọn "Mặc định cho mọi việc", rồi đổi riêng từng việc nếu muốn (để "Theo mặc định" thì dùng lựa chọn chung). Cột "Thực tế khi bạn bấm chạy" cho biết với người đang xem thì việc đó sẽ chạy bằng gì. Bấm "Lưu".
+- Gói đăng ký là của một người (dòng "Chủ tài khoản"). Chỉ việc do chủ tài khoản bấm chạy và lịch tự động mới dùng gói đăng ký. Người khác bấm chạy thì việc đó chạy bằng API key; nếu không có API key thì việc báo lỗi "chỉ chủ tài khoản bấm chạy được".
+- "Trợ lý hướng dẫn trong app" luôn chạy bằng API key vì mọi người đều dùng. Chưa có API key của Claude hay GPT thì nút "Hỏi trợ lý" không hiện.
+- Ô "Khi gói đăng ký báo lỗi hoặc hết hạn mức, tự chạy lại bằng API key": bật thì việc không bị dừng nhưng lượt đó có tính tiền.
+- Gói đăng ký không tính tiền theo lượt nên trang "Chi phí API" ghi 0 USD cho các lượt này, và không tính vào hạn mức tháng của project. Gói dùng chung hạn mức với việc chủ tài khoản dùng Claude hoặc ChatGPT hằng ngày; mỗi lượt chậm hơn API key vài giây đến vài chục giây.
+- Chưa có kết nối AI nào: app vẫn chạy, các phần AI dùng mẫu soạn sẵn.
 - Mỗi project có hạn mức API mỗi tháng (đặt ở Cài đặt). Vượt hạn mức thì các việc tốn phí dừng lại và báo lỗi hạn mức; lead tăng hạn mức ở Cài đặt nếu đồng ý chi thêm.
 - Thiếu nguồn nào thì phần đó ghi "chưa chấm" hoặc cho nhập tay; các phần khác vẫn dùng bình thường.
 

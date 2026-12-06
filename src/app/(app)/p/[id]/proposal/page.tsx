@@ -32,7 +32,7 @@ export default async function ProposalList({ params }: { params: Promise<{ id: s
               <label>Ghi chú cho AI (không bắt buộc)</label>
               <textarea name="note" placeholder="Ví dụ: khách là công ty luật, giọng trang trọng; nhấn mạnh mảng tư vấn doanh nghiệp; khách đang quan tâm tới lượt liên hệ qua form." />
             </div>
-            {!features.claude && <div className="notice warn">Chưa có Claude API: proposal vẫn tạo được, phần nhận định dùng câu dựng sẵn.</div>}
+            {!features.ai && <div className="notice warn">Chưa kết nối AI: proposal vẫn tạo được, phần nhận định dùng câu dựng sẵn.</div>}
             {!agency.prepared_by && !agency.address && (
               <div className="notice warn">Trang bìa chưa có thông tin agency (địa chỉ, người lập, logo). <Link href="/agency">Điền thông tin agency</Link> trước để proposal đầy đủ hơn.</div>
             )}

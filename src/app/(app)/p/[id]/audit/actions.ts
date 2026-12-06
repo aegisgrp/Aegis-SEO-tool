@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { sql } from "@/lib/db";
-import { askClaude } from "@/lib/connectors/claude";
+import { askAI } from "@/lib/ai";
 import { CHECK_MAP } from "@/lib/checks/registry";
 
 export async function explainCheck(fd: FormData) {
@@ -13,7 +13,7 @@ export async function explainCheck(fd: FormData) {
   if (!c) return;
   const [p] = await sql`select domain, name from projects where id = ${projectId}`;
   const ex = await sql`select page_url, details from issues where run_id = ${runId} and check_id = ${checkId} limit 8`;
-  await askClaude({
+  await askAI({
     projectId,
     operation: "audit.explain",
     cacheKey: `explain:${projectId}:${runId}:${checkId}`,

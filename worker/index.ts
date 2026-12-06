@@ -1,5 +1,7 @@
 import "@/lib/env";
 import { sql } from "@/lib/db";
+import { actorStore } from "@/lib/ai/actor";
+import { refreshAiFlag } from "@/lib/ai";
 import { handlers } from "./handlers";
 import { scheduleDue } from "./scheduler";
 import type { Job } from "./types";
@@ -15,7 +17,7 @@ async function pick(): Promise<Job | null> {
       select id from jobs where status = 'queued' and run_after <= now()
       order by id for update skip locked limit 1
     )
-    returning id, type, project_id, payload, attempts`;
+    returning id, type, project_id, payload, attempts, requested_by`;
   return (job as Job) ?? null;
 }
 
@@ -26,11 +28,15 @@ async function runJob(job: Job) {
   try {
     const h = handlers[job.type as keyof typeof handlers];
     if (!h) throw new Error(`Không có handler cho ${job.type}`);
-    await h(job, {
-      progress: async (msg) => {
-        await sql`update jobs set progress = ${msg} where id = ${job.id}`;
-      },
-    });
+    await refreshAiFlag();
+    // Người bấm chạy job đi theo suốt job: gói đăng ký AI chỉ chạy cho chủ tài khoản hoặc lịch tự động
+    await actorStore.run({ email: job.requested_by ?? null }, () =>
+      h(job, {
+        progress: async (msg) => {
+          await sql`update jobs set progress = ${msg} where id = ${job.id}`;
+        },
+      }),
+    );
     await sql`update jobs set status = 'done', finished_at = now() where id = ${job.id}`;
     console.log(`[job ${job.id}] xong sau ${Math.round((Date.now() - started) / 1000)}s`);
   } catch (e: any) {
@@ -51,7 +57,7 @@ async function loop() {
     try {
       if (Date.now() - lastSchedule > 60_000) {
         lastSchedule = Date.now();
-        await scheduleDue().catch((e) => console.error("scheduler:", e.message));
+        await actorStore.run({ email: null }, () => scheduleDue()).catch((e) => console.error("scheduler:", e.message));
       }
       while (running < CONCURRENCY) {
         const job = await pick();

@@ -30,7 +30,7 @@ export async function buildContext(path: string, user: { name: string; role: str
   lines.push(`Người hỏi: ${user ? `${one(user.name, 60)} (${user.role === "admin" ? "quản trị viên" : "thành viên"})` : "chưa rõ"}`);
   lines.push(`Đang mở trang: "${pageLabel(safePath)}" (${safePath})`);
   lines.push(
-    `Nguồn dữ liệu đã kết nối trên máy chủ: DataForSEO ${features.dataforseo ? "có" : "CHƯA"}; ScrapeCreators ${features.scrapecreators ? "có" : "CHƯA"}; Google (Search Console, GA4, PageSpeed) ${features.google ? "có" : "CHƯA"}; Claude ${features.claude ? "có" : "CHƯA"}.`,
+    `Nguồn dữ liệu đã kết nối trên máy chủ: DataForSEO ${features.dataforseo ? "có" : "CHƯA"}; ScrapeCreators ${features.scrapecreators ? "có" : "CHƯA"}; Google (Search Console, GA4, PageSpeed) ${features.google ? "có" : "CHƯA"}; AI (Claude hoặc GPT) ${features.ai ? "có" : "CHƯA"}.`,
   );
 
   const pid = Number(safePath.match(/^\/p\/(\d+)/)?.[1]);

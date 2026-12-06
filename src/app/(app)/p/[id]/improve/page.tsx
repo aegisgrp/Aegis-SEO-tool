@@ -18,7 +18,7 @@ export default async function ImprovePage({ params }: { params: Promise<{ id: st
     <>
       <PageHead title="File sửa web gửi khách" crumbs={[{ href: `/p/${p.id}/roadmap`, label: "Đề xuất và lộ trình" }]} sub="Tạo tài liệu từ kết quả quét website để gửi khách và đội làm web." />
       <AutoRefresh active={working} />
-      {!features.claude && <div className="notice warn mb">Chưa có Claude API: tài liệu vẫn tạo được nhưng không có tóm tắt và đề xuất title/meta mới.</div>}
+      {!features.ai && <div className="notice warn mb">Chưa kết nối AI: tài liệu vẫn tạo được nhưng không có tóm tắt và đề xuất title/meta mới.</div>}
       <Card title="Tạo bản đề xuất mới" className="mb">
         {run ? (
           <form action={createFixDoc} className="stack">

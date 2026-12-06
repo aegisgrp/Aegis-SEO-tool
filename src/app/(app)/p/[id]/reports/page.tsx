@@ -21,7 +21,7 @@ export default async function ReportsPage({ params, searchParams }: { params: Pr
       <PageHead title="Báo cáo tháng" sub="Tổng hợp KPI, truy cập, sức khỏe site và việc đã làm. Lead duyệt rồi gửi link chỉ đọc cho khách." />
       {err === "period" && <div className="notice bad mb">Chọn kỳ báo cáo.</div>}
       {queued && <div className="notice mb">Đang tạo báo cáo tháng {queued}. Xem tiến độ ở bảng Job.</div>}
-      {!features.claude && <div className="notice mb">Chưa có Claude API: đoạn tóm tắt được viết theo mẫu từ số liệu, lead có thể sửa trước khi duyệt.</div>}
+      {!features.ai && <div className="notice mb">Chưa kết nối AI: đoạn tóm tắt được viết theo mẫu từ số liệu, lead có thể sửa trước khi duyệt.</div>}
       <div className="grid grid-2 mb">
         <Card title="Tạo báo cáo">
           <form action={generateReport} className="row">

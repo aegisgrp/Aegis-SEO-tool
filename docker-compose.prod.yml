@@ -28,6 +28,7 @@ services:
       GOOGLE_SERVICE_ACCOUNT_FILE: /app/secrets/service-account.json
     volumes:
       - ./service-account.json:/app/secrets/service-account.json:ro
+      - aidata:/data/ai
     depends_on:
       db: { condition: service_healthy }
     networks: [backend, javis-web]
@@ -46,6 +47,7 @@ services:
       GOOGLE_SERVICE_ACCOUNT_FILE: /app/secrets/service-account.json
     volumes:
       - ./service-account.json:/app/secrets/service-account.json:ro
+      - aidata:/data/ai
     command: ["sh", "-c", "npx tsx scripts/migrate.ts && npx tsx worker/index.ts"]
     depends_on:
       db: { condition: service_healthy }
@@ -59,3 +61,5 @@ networks:
 
 volumes:
   dbdata:
+  # Đăng nhập gói đăng ký của Claude Code và Codex (trang Mô hình AI)
+  aidata:

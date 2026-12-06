@@ -2,7 +2,7 @@
 // Danh sách trang và số liệu lấy thẳng từ audit; AI chỉ viết tóm tắt và đề xuất title/meta mới.
 import { z } from "zod";
 import { sql } from "../db";
-import { askClaude } from "../connectors/claude";
+import { askAI } from "../ai";
 import { features } from "../env";
 import { CHECK_MAP, titlePixelWidth } from "../checks/registry";
 import type { CheckDef } from "../checks/types";
@@ -42,7 +42,7 @@ async function rewriteTags(projectId: number, brand: string, pages: PageRow[], n
   for (let i = 0; i < list.length; i += 30) {
     const batch = list.slice(i, i + 30);
     const used = [...out.values()].map((r) => r.title).filter(Boolean);
-    const res = await askClaude({
+    const res = await askAI({
       projectId,
       operation: "fixdoc.tags",
       system:
@@ -157,7 +157,7 @@ export async function buildFixDoc(projectId: number, note: string, progress: (m:
   // Các bước làm chi tiết theo loại website (AI viết một lần rồi dùng lại)
   const siteKind = await detectProjectSiteKind(projectId);
   const stepIds = items.map((i) => i.id).filter(Boolean) as string[];
-  if (features.claude) {
+  if (features.ai) {
     await progress("AI đang viết các bước thực hiện");
     await ensureSteps(projectId, siteKind, stepIds).catch(() => warnings.push("Chưa viết được các bước chi tiết, đang dùng hướng dẫn chung."));
   }
@@ -166,13 +166,13 @@ export async function buildFixDoc(projectId: number, note: string, progress: (m:
 
   let rewrites = new Map<string, Rewrite>();
   let summary: { overview: string; first_steps: string[] } | null = null;
-  if (features.claude) {
+  if (features.ai) {
     if (need.size) {
       await progress(`AI đang viết title và meta mới cho ${need.size} trang`);
       rewrites = await rewriteTags(projectId, p.brand_name || p.name.replace(/\s*\(.*\)$/, ""), pages, need, note, warnings);
     }
     await progress("AI đang viết phần tóm tắt");
-    summary = await askClaude({
+    summary = await askAI({
       projectId,
       operation: "fixdoc.summary",
       system:

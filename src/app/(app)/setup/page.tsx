@@ -1,6 +1,7 @@
 import { features, env } from "@/lib/env";
 import { serviceAccountEmail } from "@/lib/connectors/google";
 import { playwrightAvailable } from "@/lib/crawler/render";
+import Link from "next/link";
 import { PageHead, Card, Badge } from "@/components/ui";
 
 function Status({ ok, label }: { ok: boolean; label?: string }) {
@@ -44,8 +45,8 @@ export default async function Setup() {
         <Card title="PageSpeed Insights: Core Web Vitals" actions={<Status ok={Boolean(env.psiKey) || features.google} />}>
           <p className="small">{env.psiKey ? "Đang dùng PAGESPEED_API_KEY." : features.google ? "Đang dùng service account Google ở trên (cần bật PageSpeed Insights API trong project), không cần key riêng." : "Cấu hình service account Google ở trên là đủ. Hoặc tạo API key riêng: APIs & Services → Credentials → API key, điền PAGESPEED_API_KEY."} Miễn phí 25.000 lượt/ngày.</p>
         </Card>
-        <Card title="Claude API: brief, giải thích lỗi, chấm trend, tóm tắt báo cáo" actions={<Status ok={features.claude} />}>
-          <p className="small">Tạo key tại platform.claude.com → API Keys, điền <code>ANTHROPIC_API_KEY</code>. Model mặc định <code>{env.claudeModel}</code> (đổi bằng <code>CLAUDE_MODEL</code>). Không có key thì tool dùng mẫu soạn sẵn. Ước tính 3 đến 6 USD/khách/tháng.</p>
+        <Card title="AI (Claude, GPT): brief, giải thích lỗi, chấm trend, tóm tắt báo cáo, trợ lý" actions={<Status ok={features.ai} />}>
+          <p className="small">Kết nối gói đăng ký hoặc API key và chọn model cho từng việc ở trang <Link href="/models">Mô hình AI</Link>. Chưa kết nối thì tool dùng mẫu soạn sẵn. Chạy bằng API key ước tính 3 đến 6 USD/khách/tháng.</p>
         </Card>
         <Card title="Playwright: render JavaScript khi crawl" actions={<Status ok={pw} label="Đã cài" />}>
           <p className="small">Cần cho site dựng bằng React, Vue... Cài: <code>npm i playwright</code> rồi <code>npx playwright install chromium</code>, khởi động lại worker.</p>

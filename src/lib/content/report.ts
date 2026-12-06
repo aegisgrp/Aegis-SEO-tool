@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { sql, num } from "../db";
 import { kpiSnapshot, kpiHistory, trafficSummary, latestPositions } from "../kpi";
-import { askClaude } from "../connectors/claude";
+import { askAI } from "../ai";
 import { GROUPS } from "../checks/types";
 
 export type ReportData = {
@@ -136,7 +136,7 @@ export async function buildReport(projectId: number, period: string, progress?: 
   let text = templateSummary(data);
   try {
     await progress?.("Viết tóm tắt");
-    const ai = await askClaude({
+    const ai = await askAI({
       projectId,
       operation: "report.summary",
       system: "Bạn viết báo cáo SEO tháng cho chủ doanh nghiệp Việt Nam. Ngắn gọn, dễ hiểu, trung thực; chỉ dùng số liệu được cung cấp, không suy đoán nguyên nhân khi không có dữ liệu. Không dùng dấu gạch ngang dài.",

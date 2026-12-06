@@ -52,7 +52,7 @@ export default async function CheckPage({ params, searchParams }: { params: Prom
         <Card title="Cách sửa"><p>{c.fix}</p></Card>
       </div>
 
-      <Card className="mt" title="Giải thích cụ thể cho site này (AI)" actions={features.claude && (
+      <Card className="mt" title="Giải thích cụ thể cho site này (AI)" actions={features.ai && (
         <form action={explainCheck}>
           <input type="hidden" name="projectId" value={p.id} />
           <input type="hidden" name="runId" value={run.id} />
@@ -60,7 +60,7 @@ export default async function CheckPage({ params, searchParams }: { params: Prom
           <SubmitButton className="btn sm" pendingText="Đang viết...">{explain ? "Viết lại" : "Viết giải thích"}</SubmitButton>
         </form>
       )}>
-        {!features.claude ? (
+        {!features.ai ? (
           <p className="faint small">Thêm ANTHROPIC_API_KEY để AI viết giải thích và hướng dẫn sửa riêng cho site này.</p>
         ) : explain ? (
           <>

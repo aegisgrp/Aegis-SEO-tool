@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { sql } from "../db";
-import { askClaude, claudeEnabled } from "../connectors/claude";
+import { askAI } from "../ai";
+import { features } from "../env";
 import { containment, tokens } from "./text";
 
 export type TrendCandidate = { query: string; source: string; growth: number | null; impressions: number | null };
@@ -29,12 +30,12 @@ export async function scoreRelevance(projectId: number, items: TrendCandidate[])
   const clusters = await sql`select name from clusters where project_id = ${projectId} order by id limit 40`;
   const kt = kws.map((k) => ({ kw: k.keyword as string, t: tokens(k.keyword) }));
 
-  if (claudeEnabled()) {
+  if (features.ai) {
     const [p] = await sql`select name, domain, language_code from projects where id = ${projectId}`;
     const out: Scored[] = [];
     for (let i = 0; i < items.length; i += 150) {
       const chunk = items.slice(i, i + 150);
-      const res = await askClaude({
+      const res = await askAI({
         projectId,
         operation: "trends.relevance",
         system: "Bạn là chuyên gia SEO. Chấm mức liên quan của truy vấn tìm kiếm với chủ đề kinh doanh của một website. Trả lời bằng tiếng Việt, lý do tối đa 15 từ.",

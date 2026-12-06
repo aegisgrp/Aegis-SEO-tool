@@ -60,7 +60,7 @@ export default async function ContentPage({ params, searchParams }: { params: Pr
           <Link href="/setup">Kết nối dữ liệu</Link>
         </div>
       )}
-      {!features.claude && <div className="notice mb">Chưa có Claude API: brief được soạn theo tần suất heading của đối thủ và mẫu có sẵn.</div>}
+      {!features.ai && <div className="notice mb">Chưa kết nối AI: brief được soạn theo tần suất heading của đối thủ và mẫu có sẵn.</div>}
 
       <div className="grid grid-4 mb">
         <Stat label="Brief" value={briefs.length} hint={`${briefs.filter((b) => b.status === "approved").length} đã duyệt`} />
@@ -166,7 +166,7 @@ export default async function ContentPage({ params, searchParams }: { params: Pr
                 <tr key={b.id}>
                   <td><Link href={`/p/${p.id}/content/briefs/${b.id}`}>{b.keyword}</Link>{b.error && <div className="small" style={{ color: "var(--bad)" }}>{b.error}</div>}</td>
                   <td><StatusBadge status={b.status} /></td>
-                  <td className="small">{b.by === "claude" ? "Claude" : b.by === "heuristic" ? "Theo mẫu" : "–"}</td>
+                  <td className="small">{b.by === "claude" ? "AI" : b.by === "heuristic" ? "Theo mẫu" : "–"}</td>
                   <td className="small">{b.approved_by ?? "–"}</td>
                   <td className="num">{b.articles}</td>
                   <td className="small faint">{fmtDate(b.created_at)}</td>

@@ -1,6 +1,6 @@
 // AI viết phần nhận định. Chỉ dựa trên dữ liệu đã chụp; không có Claude thì dùng câu dựng sẵn (fallback.ts).
 import { z } from "zod";
-import { askClaude } from "../connectors/claude";
+import { askAI } from "../ai";
 import { PILLAR_LABEL } from "../checks/guide";
 import type { Narrative, ProposalData } from "./types";
 
@@ -25,7 +25,7 @@ export async function writeNarrative(projectId: number, d: ProposalData, note: s
         }
       : null,
   };
-  const res = await askClaude({
+  const res = await askAI({
     projectId,
     operation: "proposal.narrative",
     system:

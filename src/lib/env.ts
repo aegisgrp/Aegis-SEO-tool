@@ -12,6 +12,11 @@ export const env = {
   appUrl: process.env.APP_URL ?? "http://localhost:3100",
   anthropicKey: process.env.ANTHROPIC_API_KEY || "",
   claudeModel: process.env.CLAUDE_MODEL || "claude-opus-5-5",
+  openaiKey: process.env.OPENAI_API_KEY || "",
+  /** Mã từ lệnh `claude setup-token` (gói đăng ký Claude của chủ tài khoản). */
+  claudeSubToken: process.env.CLAUDE_CODE_OAUTH_TOKEN || "",
+  /** Thư mục giữ đăng nhập của Claude Code và Codex trên máy chủ. Trống = dùng đăng nhập sẵn có của máy. */
+  aiHome: process.env.AI_HOME || "",
   dfsLogin: process.env.DATAFORSEO_LOGIN || "",
   dfsPassword: process.env.DATAFORSEO_PASSWORD || "",
   psiKey: process.env.PAGESPEED_API_KEY || "",
@@ -23,9 +28,12 @@ export const env = {
   userAgent: process.env.CRAWLER_USER_AGENT || "SEOWorkbenchBot/0.1 (+internal audit)",
 };
 
+/** Có ít nhất một kết nối AI dùng được. Trang Mô hình AI cập nhật cờ này mỗi lần đọc cấu hình (src/lib/ai/config.ts). */
+export const aiFlag = { ready: Boolean(env.anthropicKey || env.openaiKey) };
+
 export const features = {
-  get claude() {
-    return Boolean(env.anthropicKey);
+  get ai() {
+    return aiFlag.ready;
   },
   get dataforseo() {
     return Boolean(env.dfsLogin && env.dfsPassword);

@@ -97,7 +97,7 @@ export default async function Roadmap({ params, searchParams }: { params: Promis
 
       {writing ? (
         <div className="notice mb">AI đang viết các bước thực hiện cho từng việc. Trang tự cập nhật khi xong.</div>
-      ) : generic > 0 && features.claude ? (
+      ) : generic > 0 && features.ai ? (
         <form action={writeSteps} className="notice mb row between">
           <input type="hidden" name="projectId" value={p.id} />
           <span>{generic} việc đang dùng hướng dẫn chung. AI có thể viết các bước cụ thể theo nền tảng website của khách.</span>

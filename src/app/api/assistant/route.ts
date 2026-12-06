@@ -1,7 +1,6 @@
 import { z } from "zod";
-import { features } from "@/lib/env";
 import { me } from "@/lib/users";
-import { streamChat } from "@/lib/connectors/claude";
+import { chatReady, streamAI } from "@/lib/ai";
 import { ASSISTANT_SYSTEM } from "@/lib/assistant/prompt";
 import { buildContext } from "@/lib/assistant/context";
 
@@ -29,7 +28,7 @@ function allowed(key: string) {
 const json = (error: string, status: number) => Response.json({ error }, { status });
 
 export async function POST(req: Request) {
-  if (!features.claude) return json("Trợ lý chưa dùng được vì máy chủ chưa kết nối Claude. Báo quản trị viên.", 503);
+  if (!(await chatReady("assistant.chat"))) return json("Trợ lý chưa dùng được vì máy chủ chưa có API key của Claude hoặc GPT. Báo quản trị viên.", 503);
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return json("Câu hỏi quá dài hoặc không hợp lệ.", 400);
   const { path } = parsed.data;
@@ -50,7 +49,7 @@ export async function POST(req: Request) {
     async start(controller) {
       const send = (obj: unknown) => controller.enqueue(enc.encode(`data: ${JSON.stringify(obj)}\n\n`));
       try {
-        const r = await streamChat({
+        const r = await streamAI({
           operation: "assistant.chat",
           system: [
             { text: ASSISTANT_SYSTEM, cache: true },

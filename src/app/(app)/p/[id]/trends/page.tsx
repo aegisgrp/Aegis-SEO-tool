@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { sql, num } from "@/lib/db";
 import { features } from "@/lib/env";
-import { claudeEnabled } from "@/lib/connectors/claude";
 import { getProject } from "@/lib/projects";
 import { PageHead, Card, Stat, Badge, StatusBadge, Empty, fmtNum, fmtDate } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -45,7 +44,7 @@ export default async function TrendsPage({ params, searchParams }: { params: Pro
         </div>
       )}
       <p className="small muted mb">
-        Nguồn: Search Console {gsc ? <Badge tone="good">bật</Badge> : <Badge>tắt</Badge>} · Google Trends qua DataForSEO {dfs ? <Badge tone="good">bật</Badge> : <Badge>tắt</Badge>} · Chấm mức liên quan bằng {claudeEnabled() ? "Claude" : "so khớp từ ngữ (chưa có Claude API)"}
+        Nguồn: Search Console {gsc ? <Badge tone="good">bật</Badge> : <Badge>tắt</Badge>} · Google Trends qua DataForSEO {dfs ? <Badge tone="good">bật</Badge> : <Badge>tắt</Badge>} · Chấm mức liên quan bằng {features.ai ? "AI" : "so khớp từ ngữ (chưa kết nối AI)"}
       </p>
 
       <div className="grid grid-4 mb">

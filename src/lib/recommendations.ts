@@ -1,7 +1,7 @@
 // Một nơi duy nhất ghi và đọc "đề xuất" (bảng tasks): audit, từ khóa, thứ hạng, mạng xã hội, cơ hội SEO.
 import { z } from "zod";
 import { sql, num } from "./db";
-import { askClaude } from "./connectors/claude";
+import { askAI } from "./ai";
 import { fetchUrl } from "./connectors/http";
 import { CHECK_MAP } from "./checks/registry";
 import { CHECK_GUIDE, type OwnerRole } from "./checks/guide";
@@ -218,7 +218,7 @@ export async function ensureSteps(projectId: number, kind: SiteKind, ids: string
   const label = SITE_KINDS.find((k) => k.id === kind)?.label ?? "không rõ";
   for (let i = 0; i < missing.length; i += 20) {
     const batch = missing.slice(i, i + 20);
-    const res = await askClaude({
+    const res = await askAI({
       projectId,
       operation: "recommend.steps",
       system:
