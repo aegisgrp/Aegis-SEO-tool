@@ -1,61 +1,17 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { MENU, ADMIN_MENU } from "@/lib/menu";
 
 type Item = { href: string; label: string; also?: string[] };
 type Group = { title?: string; items: Item[] };
 
-// Menu đi theo thứ tự công việc: đánh giá, lên kế hoạch, thực hiện, thiết lập.
-const CLIENT: Group[] = [
-  { items: [{ href: "", label: "Tổng quan" }] },
-  {
-    title: "Đánh giá",
-    items: [
-      { href: "/audit", label: "Website" },
-      { href: "/brand", label: "Thương hiệu và MXH" },
-      { href: "/keywords", label: "Từ khóa" },
-      { href: "/rank", label: "Thứ hạng và KPI" },
-      { href: "/authority", label: "Backlink" },
-    ],
-  },
-  {
-    title: "Kế hoạch",
-    items: [
-      { href: "/roadmap", label: "Đề xuất và lộ trình", also: ["/improve"] },
-      { href: "/proposal", label: "Proposal" },
-    ],
-  },
-  {
-    title: "Thực hiện",
-    items: [
-      { href: "/content", label: "Nội dung" },
-      { href: "/trends", label: "Trend" },
-      { href: "/reports", label: "Báo cáo tháng" },
-    ],
-  },
-  {
-    title: "Thiết lập",
-    items: [
-      { href: "/requests", label: "Cần từ khách hàng", also: ["/google"] },
-      { href: "/settings", label: "Cài đặt" },
-    ],
-  },
-];
-
-const PROSPECT: Group[] = [
-  { items: [{ href: "", label: "Tổng quan" }] },
-  { title: "Đánh giá", items: [{ href: "/audit", label: "Website" }, { href: "/brand", label: "Thương hiệu và MXH" }] },
-  { title: "Kế hoạch", items: [{ href: "/roadmap", label: "Đề xuất và lộ trình", also: ["/improve"] }, { href: "/proposal", label: "Proposal" }] },
-  { title: "Thiết lập", items: [{ href: "/settings", label: "Cài đặt" }] },
-];
-
-const ADMIN = [
-  { href: "/jobs", label: "Việc đang chạy" },
-  { href: "/usage", label: "Chi phí API" },
-  { href: "/setup", label: "Kết nối dữ liệu" },
-  { href: "/agency", label: "Thông tin agency" },
-  { href: "/users", label: "Người dùng" },
-];
+// Menu lấy từ src/lib/menu.ts, dùng chung với trợ lý trong app.
+const toGroups = (prospectOnly: boolean): Group[] =>
+  MENU.map((g) => ({ title: g.group || undefined, items: g.items.filter((i) => !prospectOnly || i.prospect).map((i) => ({ href: i.path, label: i.label, also: i.also })) })).filter((g) => g.items.length);
+const CLIENT = toGroups(false);
+const PROSPECT = toGroups(true);
+const ADMIN = ADMIN_MENU.map((a) => ({ href: a.path, label: a.label }));
 
 export function Sidebar({ projects, user, hidden = [] }: { projects: { id: number; name: string; stage: string }[]; user?: { name: string; email: string } | null; hidden?: string[] }) {
   const path = usePathname();

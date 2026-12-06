@@ -1,4 +1,6 @@
 import { Sidebar } from "@/components/Sidebar";
+import { Assistant } from "@/components/Assistant";
+import { features } from "@/lib/env";
 import { listProjects } from "@/lib/projects";
 import { currentUser } from "@/lib/session";
 import { sql } from "@/lib/db";
@@ -14,6 +16,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="shell">
       <Sidebar hidden={hidden} projects={projects.map((p) => ({ id: p.id, name: p.name, stage: p.stage }))} user={user ? { name: user.name, email: user.email } : null} />
       <main className="main">{children}</main>
+      {features.claude && <Assistant />}
     </div>
   );
 }

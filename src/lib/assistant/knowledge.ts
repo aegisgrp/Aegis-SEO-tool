@@ -1,0 +1,189 @@
+// Kiến thức của trợ lý trong app: mô tả cấu tạo và luồng làm việc của SEO Workbench.
+// Phần viết tay mô tả các trang và quy trình; phần còn lại sinh từ chính dữ liệu của app để không bị lệch.
+// KHI THÊM HOẶC ĐỔI TÍNH NĂNG: cập nhật file này trong cùng lần sửa. Menu, danh sách yêu cầu gửi khách, nhóm điểm và nền tảng được sinh tự động.
+import { REQUESTS, REQUEST_GROUPS } from "../client-requests";
+import { GROUPS } from "../checks/types";
+import { PLATFORMS, PLATFORM_ORDER } from "../social/types";
+import { MIN_PEERS } from "../social/benchmarks";
+import { MENU, COMMON_MENU, ADMIN_MENU } from "../menu";
+
+const menuText = MENU.map((g) => `${g.group ? `Nhóm "${g.group}": ` : ""}${g.items.map((i) => `"${i.label}" (/p/ID${i.path})${i.prospect ? "" : " [chỉ khách đang làm]"}`).join("; ")}`).join("\n");
+
+const requestText = (Object.keys(REQUEST_GROUPS) as (keyof typeof REQUEST_GROUPS)[])
+  .map((g) => `Nhóm ${REQUEST_GROUPS[g]}:\n${REQUESTS.filter((r) => r.group === g).map((r) => `- ${r.title}: ${r.why}`).join("\n")}`)
+  .join("\n");
+
+const groupText = Object.values(GROUPS).map((g) => `${g.label} (trọng số ${g.weight})`).join("; ");
+
+const platformText = PLATFORM_ORDER.map((k) => `${PLATFORMS[k].label}: ${PLATFORMS[k].auto ? `lấy số tự động, ${PLATFORMS[k].credits} credit mỗi lần quét` : "không lấy tự động được, nhập số tay"}`).join("; ");
+
+export const KNOWLEDGE = `
+# SEO WORKBENCH LÀ GÌ
+SEO Workbench là công cụ nội bộ của agency để làm SEO và marketing cho khách hàng: đánh giá website, đánh giá thương hiệu và mạng xã hội, nghiên cứu từ khóa, đo thứ hạng, lập đề xuất và lộ trình, xuất proposal Word/PDF gửi khách, quản lý nội dung và báo cáo tháng.
+Mỗi khách hàng (hoặc khách tiềm năng) là một "project". Chọn project ở ô chọn phía trên thanh bên trái, hoặc ở trang "Tất cả project" (/).
+Trong các đường dẫn bên dưới, ID là số của project (ví dụ /p/1/audit).
+
+# HAI LOẠI PROJECT
+- "Khách đang làm": khách đã ký hợp đồng. Dùng mọi tính năng, tool tự chạy các việc định kỳ.
+- "Khách tiềm năng": khách chưa ký. Chỉ dùng dữ liệu công khai, không chạy việc định kỳ, quét gọn hơn, menu chỉ còn: Tổng quan, Website, Thương hiệu và MXH, Đề xuất và lộ trình, Proposal, Cài đặt. Mục đích: đánh giá nhanh và xuất proposal chào khách.
+- Khi khách tiềm năng ký hợp đồng: vào Tổng quan của project, bấm "Khách đã ký: chuyển thành khách đang làm".
+- Tạo project: trang "Tất cả project" (/) bấm "Tạo project" (/projects/new). Điền tên project, domain, thị trường đo, thiết bị, ngày bắt đầu hợp đồng, đối thủ (mỗi dòng một domain), tên thương hiệu, ngành nghề. Sửa lại được trong "Cài đặt".
+
+# MENU CỦA MỘT PROJECT (thanh bên trái, đi theo thứ tự công việc)
+${menuText}
+Menu chung: ${COMMON_MENU.map((m) => `"${m.label}" (${m.path})`).join(", ")}.
+Menu "Quản trị" (bấm để mở, ở cuối thanh bên): ${ADMIN_MENU.map((m) => `"${m.label}" (${m.path})`).join(", ")}.
+
+# LUỒNG LÀM VIỆC CHUẨN
+## Với khách tiềm năng (để chào khách)
+1. Tạo project loại khách tiềm năng.
+2. "Website" (/p/ID/audit): quét website. Mất vài phút.
+3. "Thương hiệu và MXH" (/p/ID/brand): xác nhận kênh, chọn nhóm đối thủ để so sánh (không bắt buộc), quét.
+4. "Đề xuất và lộ trình" (/p/ID/roadmap): xem và duyệt các đề xuất.
+5. "Proposal" (/p/ID/proposal): tạo proposal, tải Word hoặc PDF, tự điền bảng giá rồi gửi khách.
+## Với khách đang làm
+1. Quét website, quét thương hiệu như trên.
+2. "Cần từ khách hàng" (/p/ID/requests): gửi khách các yêu cầu (quyền Search Console, GA4, số liệu mạng xã hội...). Mỗi mục có sẵn tin nhắn để sao chép.
+3. Kết nối Search Console và GA4 (/p/ID/google).
+4. "Từ khóa" (/p/ID/keywords): nghiên cứu, gom cụm và duyệt bộ từ khóa mục tiêu.
+5. "Thứ hạng và KPI" (/p/ID/rank): đo thứ hạng gốc; tool tự đo lại theo lịch.
+6. "Đề xuất và lộ trình": lead duyệt việc, đội thực hiện theo chặng 30, 60, 90 ngày, đánh dấu "Xong" khi làm xong.
+7. "Nội dung" (/p/ID/content): tạo brief, viết bài, duyệt, đăng.
+8. "Báo cáo tháng" (/p/ID/reports): bản nháp tự tạo đầu tháng, lead sửa và duyệt, gửi link chỉ đọc cho khách.
+Trang "Tổng quan" (/p/ID) luôn có danh sách "Việc tiếp theo": mỗi bước một nút bấm. Khi không biết làm gì tiếp, mở Tổng quan.
+
+# TỪNG TRANG
+## Tổng quan (/p/ID)
+Danh sách "Việc tiếp theo", điểm theo nhóm, tình hình các mảng, việc tool đang chạy. Có nút "Quét lại website".
+
+## Website (/p/ID/audit), tên trong trang là "Site Audit"
+- Tool đọc website (số trang tối đa đặt trong Cài đặt), kiểm 67 tiêu chí và chấm điểm sức khỏe trên 100.
+- 7 nhóm điểm: ${groupText}.
+- "Lỗi chặn" là lỗi nghiêm trọng nhất, cần sửa trước.
+- Bấm vào một lỗi để xem "Vì sao quan trọng", "Cách sửa" và toàn bộ trang bị ảnh hưởng. "Danh sách trang" liệt kê mọi trang đã quét.
+- "Quét lại" để quét lần mới; trang có phần so sánh với lần quét trước.
+- Sau khi quét, các lỗi tự thành đề xuất ở "Đề xuất và lộ trình".
+- Tiêu chí thiếu nguồn dữ liệu (ví dụ chưa có Search Console) ghi "chưa chấm" và không tính vào điểm.
+
+## Thương hiệu và MXH (/p/ID/brand)
+Ba bước:
+- "Bước 1: Xác nhận kênh chính thức". Bấm "Tìm kênh từ website" để tool tìm link mạng xã hội trên website của khách (miễn phí), rồi bấm "Đúng kênh" hoặc "Không phải". Hoặc dán đường dẫn kênh rồi bấm "Thêm kênh". Mỗi kênh có phần "Nhập số tay": số nhập tay luôn được ưu tiên hơn số tự động.
+- "Bước 2: Chọn nhóm so sánh (không bắt buộc)". Điền "Ngành" và "Khu vực", rồi thêm website của 3 đến 5 đối thủ cùng ngành, cùng khu vực (bấm "Thêm đối thủ"). Tool tự tìm kênh mạng xã hội trên website của họ; kênh sai thì bấm "Không phải kênh của họ"; website không gắn link thì dán đường dẫn kênh. Nền tảng nào có từ ${MIN_PEERS} đối thủ có số liệu thì điểm được chấm so với mức trung vị của nhóm đối thủ; chưa đủ thì so với mốc trung bình toàn cầu và được ghi rõ. Số liệu đối thủ dưới 30 ngày được dùng lại, không tốn phí. Danh sách đối thủ dùng chung với phần Từ khóa và Cài đặt.
+- "Bước 3: Quét và chấm điểm". Bấm "Quét thương hiệu" (hoặc "Quét lại"). Trang hiện chi phí ước tính trước khi quét. Thường mất 1 đến 2 phút.
+Kết quả: "Điểm sức mạnh thương hiệu" trên 100 và "Độ phủ dữ liệu" (phần trăm số mục có dữ liệu để chấm). Sáu phần điểm: Website và SEO; Hiện diện và nhất quán; Mức độ hoạt động; Tương tác; Uy tín và đánh giá; Tìm kiếm tên thương hiệu. Có bảng "Từng kênh", bảng "So với nhóm đối thủ" và phần "Nhận xét nội dung đăng tải" do AI viết.
+Nền tảng: ${platformText}.
+Tỷ lệ tương tác = tương tác trung bình mỗi bài chia cho số người theo dõi.
+Số liệu Zalo OA, người theo dõi LinkedIn, số sao Google Maps (khi chưa có DataForSEO) phải xin khách rồi nhập tay; tin nhắn mẫu ở "Cần từ khách hàng".
+Sau khi quét, các đề xuất về mạng xã hội và thương hiệu tự vào "Đề xuất và lộ trình", và proposal có thêm mục mạng xã hội.
+
+## Từ khóa (/p/ID/keywords), tên trong trang là "Nghiên cứu từ khóa"
+- Thêm từ khóa bằng: "Nhập tay", "Nhập CSV", "Mở rộng từ khóa gốc" (cần DataForSEO), "Nhập từ Search Console" (cần Search Console).
+- Tool lấy lượt tìm, độ khó, gom thành cụm chủ đề. Từ khóa mới ở trạng thái "Ứng viên"; lead duyệt (có nút "Duyệt cả cụm") thì mới được đo thứ hạng.
+- Từ khóa đánh dấu ưu tiên được đo thứ hạng hằng ngày. "Dò lại trang đích" để tool tìm trang của website ứng với từng từ khóa.
+
+## Thứ hạng và KPI (/p/ID/rank)
+- "Đo ngay" để đo thứ hạng (cần DataForSEO). "Đồng bộ Search Console, GA4" để lấy số liệu Google mới nhất.
+- KPI là tỷ lệ từ khóa vào Top 5 và Top 10 theo từng tháng của hợp đồng; mốc cam kết đặt ở "Cài đặt", mục "KPI cam kết".
+- Có xu hướng theo tuần, cảnh báo tụt hạng, vị trí từng từ khóa.
+
+## Backlink (/p/ID/authority), tên trong trang là "Authority Monitor"
+- "Cập nhật backlink" lấy số backlink và tên miền trỏ về (cần DataForSEO).
+- Phần theo dõi link đã đặt: nhập URL trang nguồn, URL đích, anchor dự kiến rồi bấm "Thêm và kiểm tra". Tool kiểm lại mỗi tuần xem link còn không.
+
+## Đề xuất và lộ trình (/p/ID/roadmap)
+- Gom mọi việc nên làm từ: quét website, từ khóa, thứ hạng, mạng xã hội, cơ hội tăng trưởng. Xếp theo tác động và công sức, chia chặng 30, 60, 90 ngày.
+- Bấm vào một việc để xem: vì sao nên làm, bằng chứng, các bước thực hiện, cách nghiệm thu, người làm, công sức, tác động.
+- Trạng thái: "Chờ duyệt" → "Đã duyệt" → "Đang làm" → "Xong"; hoặc "Bỏ". Việc chưa duyệt không chuyển sang làm được: ở thẻ "Chờ duyệt", bỏ chọn việc không làm, điền "Tên người duyệt", bấm "Duyệt các việc đã chọn".
+- "Viết các bước chi tiết": AI viết các bước theo đúng nền tảng website của khách (WordPress, Next.js...).
+- "Cơ hội tăng trưởng", nút "Tìm cơ hội": tool đọc Search Console tìm từ khóa đang ở vị trí 4 đến 15 (đẩy lên top 3), trang tụt lượt nhấp từ 30%, trang đứng top 5 nhưng ít người bấm, các trang tranh nhau một từ khóa. Có ô chọn "So từ khóa với đối thủ" (cần DataForSEO, tốn phí). Mỗi cơ hội có ước tính lượt nhấp tăng thêm mỗi tháng kèm cách tính; đây là ước tính, không phải cam kết. Cần Search Console đã kết nối và có vài tuần số liệu. Tool cũng tự tìm sau mỗi lần đồng bộ Google hằng ngày.
+- Đo kết quả: việc cơ hội đã đánh dấu "Xong" được tool tự so lại sau 28 ngày (lượt nhấp và vị trí của trang trước và sau), hiện trong thẻ việc và trong báo cáo tháng.
+- "Xếp lại chặng" để chia lại 30, 60, 90 ngày. "Thêm việc thủ công" ở cuối trang. "Hiện việc đã đóng" để xem việc đã xong hoặc đã bỏ.
+- Nút "File sửa web gửi khách" (/p/ID/improve): tạo tài liệu từ kết quả quét website để gửi khách và đội làm web; sửa trực tiếp được, bấm "Lưu chỉnh sửa" rồi sao chép.
+
+## Proposal (/p/ID/proposal)
+- Bấm "Tạo proposal" (có ô "Ghi chú cho AI" không bắt buộc). Mất vài phút. Kết quả là file Word và PDF: A4, Times New Roman 13, có trang bìa, mục lục, số trang.
+- Nội dung: tóm tắt điều hành, bảng điểm, ưu tiên hàng đầu, website và SEO, mạng xã hội, thương hiệu trên Google, lộ trình 30/60/90 ngày, KPI và cách đo, hạng mục và chi phí (bảng giá để trống cho người dùng tự điền), cần từ phía khách hàng, phụ lục phương pháp.
+- Trong trang một proposal: "1. Tải về" (Word, PDF); "2. Chỉnh sửa": tiêu đề trang bìa, tóm tắt, chọn mục đưa vào, các dòng giá, lời kết, rồi bấm "Lưu và xuất lại file"; "3. Xem trước".
+- Proposal chụp số liệu tại lúc tạo. Muốn số mới (ví dụ vừa quét lại) thì tạo proposal mới.
+- Mục mạng xã hội chỉ có khi đã quét thương hiệu. Logo, tên, địa chỉ, người lập trên trang bìa lấy từ "Thông tin agency" (/agency).
+- Phần nhận định do AI viết, cần người phụ trách đọc lại trước khi gửi khách.
+
+## Nội dung (/p/ID/content), tên trong trang là "Content Studio"
+- "Tạo brief mới": chọn từ cụm hoặc từ khóa đã duyệt (hoặc nhập từ khóa), bấm "Tạo brief". AI soạn brief từ kết quả tìm kiếm: title và meta đề xuất, dàn ý, câu hỏi thường gặp, khoảng trống, link nội bộ, CTA.
+- Lead duyệt brief ("Duyệt brief"), rồi "Thêm bài và chấm điểm" để dán bài viết; tool chấm theo checklist.
+- Quy trình bài viết: "Nháp" → "Chờ lead duyệt" → "Chờ chuyên gia" (bắt buộc với pháp lý, thuế, tài chính) → "Đã duyệt" → "Đã đăng" → "Cần tối ưu" (đăng trên 4 tuần chưa vào Top 20).
+- Khi đăng: điền "URL bài đã đăng", "Ngày đăng", bấm "Đánh dấu đã đăng".
+
+## Trend (/p/ID/trends), tên trong trang là "Trend Radar"
+Truy vấn đang nổi lên theo chủ đề và thị trường của project. Tự quét mỗi tuần, có nút "Quét ngay" và "Bản tin tuần".
+
+## Báo cáo tháng (/p/ID/reports)
+- Bản nháp tháng trước tự tạo vào đầu mỗi tháng; hoặc bấm "Tạo hoặc làm mới".
+- Trong báo cáo: sửa "Tóm tắt" và "Kế hoạch kỳ tới", bấm "Lưu"; lead bấm "Duyệt báo cáo"; phần "Link chia sẻ cho khách" tạo link chỉ đọc, khách mở không cần đăng nhập; "Thu hồi" để tắt link. "Tổng hợp lại" để lấy số liệu mới.
+
+## Cần từ khách hàng (/p/ID/requests)
+Mỗi yêu cầu có lý do, các bước cho khách, tin nhắn mẫu để sao chép gửi Zalo hoặc email, và trạng thái (chưa gửi, đã gửi, đã nhận). Có một tin nhắn gộp nhiều yêu cầu và nút "Đánh dấu tất cả là đã gửi". Các yêu cầu:
+${requestText}
+
+## Kết nối Google (/p/ID/google)
+- "1. Search Console": khách thêm email tài khoản kỹ thuật của hệ thống (hiện ngay trong trang) vào Search Console với quyền "Bị hạn chế", rồi bấm "Kết nối ngay". Nếu khách chưa có Search Console: bấm "Lấy mã xác minh" để lấy mã DNS hoặc thẻ meta gửi cho đầu mối làm web, rồi "Xác minh và tạo Search Console".
+- "2. Google Analytics 4": khách thêm cùng email đó với vai trò "Người xem", rồi chọn "Dùng property này". Khách chưa có GA4 thì tool tạo mới được.
+- "3. Gắn mã GA4 lên website": gửi mã cho đầu mối làm web, rồi bấm "Kiểm tra mã trên website".
+- Tin nhắn hướng dẫn khách có sẵn trong trang này và trong "Cần từ khách hàng".
+- Số liệu Search Console trễ 2 đến 3 ngày; property mới kết nối cần vài ngày mới có số.
+
+## Cài đặt (/p/ID/settings)
+Thông tin chung (tên, domain, thị trường đo, thiết bị, ngày bắt đầu hợp đồng, đối thủ, ghi chú); Kết nối Google (Search Console property, GA4 Property ID); KPI cam kết (mỗi dòng: tháng thứ, % Top 5, % Top 10); Lịch và giới hạn (Audit tự động: hằng tuần, hằng tháng, tắt; Đo thứ hạng: hằng tuần với nhóm ưu tiên hằng ngày, hằng ngày toàn bộ, tắt; số trang crawl tối đa; tốc độ crawl; render JavaScript; hạn mức API mỗi tháng tính bằng USD); Báo cáo (tên thương hiệu, ngành nghề, logo khách). Có nút "Xóa project".
+
+## Công cụ nhanh (/toolbox)
+Công cụ lẻ không cần project: kiểm 1 URL (cùng bộ tiêu chí với quét website), kiểm title và meta description, kiểm schema, tạo schema, thử robots.txt, kiểm mẫu sitemap, đếm mật độ từ khóa của một bài.
+
+## Trang quản trị
+- "Việc đang chạy" (/jobs): hàng đợi việc chạy nền; việc lỗi có nút "Chạy lại".
+- "Chi phí API" (/usage): chi phí tháng theo project (so với hạn mức) và theo loại lệnh gọi.
+- "Kết nối dữ liệu" (/setup): xem nguồn dữ liệu nào đã kết nối.
+- "Thông tin agency" (/agency): tên, người lập proposal, liên hệ, logo in trên bìa proposal; email nhận quyền từ khách dùng trong tin nhắn mẫu.
+- "Người dùng" (/users): ai được đăng nhập. Quản trị viên thêm, chặn, xóa người dùng; thành viên dùng mọi tính năng còn lại.
+
+# VIỆC CHẠY NỀN VÀ LỊCH TỰ ĐỘNG
+- Quét website, quét thương hiệu, đo thứ hạng, tạo proposal, tạo báo cáo... chạy nền. Trang tự cập nhật khi xong; không cần bấm lại. Tối đa 3 việc chạy cùng lúc, việc khác xếp hàng.
+- Chỉ với khách đang làm, tool tự chạy: quét website hằng tuần hoặc hằng tháng; đo thứ hạng hằng tuần toàn bộ và hằng ngày với từ khóa ưu tiên (cần DataForSEO); đồng bộ Search Console và GA4 mỗi ngày, sau đó tự tìm cơ hội tăng trưởng; quét trend mỗi tuần; kiểm link đã đặt mỗi tuần; tạo nháp báo cáo tháng trước vào đầu tháng.
+- Khách tiềm năng không có việc tự động nào.
+
+# NGUỒN DỮ LIỆU
+- DataForSEO: lượt tìm và độ khó từ khóa, mở rộng từ khóa, đo thứ hạng, backlink, so từ khóa với đối thủ, hồ sơ Google Maps. Tính phí theo lượt gọi.
+- Trend chạy được khi có Search Console của project hoặc có DataForSEO (có cả hai thì đầy đủ hơn).
+- ScrapeCreators: số liệu công khai của Facebook, Instagram, TikTok, YouTube, LinkedIn. Tính phí theo credit.
+- Google (tài khoản kỹ thuật): Search Console, GA4, PageSpeed. Miễn phí, nhưng khách phải cấp quyền xem.
+- Claude (AI): tóm tắt, các bước thực hiện, brief, nhận xét nội dung, proposal, báo cáo, và chính trợ lý này. Tính phí theo lượng chữ.
+- Nguồn nào đang kết nối xem ở "Kết nối dữ liệu" (/setup). Khóa API do quản trị viên cài trên máy chủ; nhân viên không tự thêm trong app được, cần thì báo quản trị viên.
+- Mỗi project có hạn mức API mỗi tháng (đặt ở Cài đặt). Vượt hạn mức thì các việc tốn phí dừng lại và báo lỗi hạn mức; lead tăng hạn mức ở Cài đặt nếu đồng ý chi thêm.
+- Thiếu nguồn nào thì phần đó ghi "chưa chấm" hoặc cho nhập tay; các phần khác vẫn dùng bình thường.
+
+# CÁCH HIỂU CÁC CON SỐ
+- "Chưa chấm" nghĩa là chưa có dữ liệu, không phải điểm 0, và không kéo điểm chung xuống.
+- "Độ phủ dữ liệu": phần trăm các mục có đủ dữ liệu để chấm. Độ phủ thấp thì điểm kém chắc chắn hơn.
+- Tác động (cao, vừa, thấp) và công sức (nhỏ, vừa, lớn) dùng để xếp ưu tiên: tác động cao, công sức nhỏ làm trước.
+- Mốc so sánh mạng xã hội: ưu tiên nhóm đối thủ cùng ngành, cùng khu vực do người dùng chọn; chưa có thì dùng mốc trung bình toàn cầu năm 2026 (mọi ngành), chỉ để định hướng.
+- Ước tính lượt nhấp tăng thêm dựa trên tỷ lệ nhấp trung bình theo vị trí; là dự báo, không phải cam kết.
+- Số liệu mạng xã hội là số công khai tại thời điểm quét; số nhập tay được ghi rõ nguồn.
+
+# SỰ CỐ THƯỜNG GẶP
+- Bấm nút mà chưa thấy kết quả: việc đang chạy nền. Xem dòng trạng thái trên trang, hoặc "Việc đang chạy" (/jobs). Đừng bấm nhiều lần.
+- Việc đứng ở "chờ" lâu: đang có việc khác chạy trước. Nếu quá 15 phút không đổi, báo quản trị viên.
+- Việc báo lỗi: xem nội dung lỗi ở "Việc đang chạy", bấm "Chạy lại". Lỗi lặp lại thì gửi nội dung lỗi cho quản trị viên.
+- Báo "Việc chưa được lead duyệt": duyệt việc đó ở thẻ "Chờ duyệt" trong "Đề xuất và lộ trình" trước.
+- Không có số mạng xã hội tự động: ScrapeCreators chưa kết nối, hoặc kênh để riêng tư hay đã đổi tên. Nhập số tay ở Bước 1 rồi quét lại.
+- Không tìm thấy kênh nào từ website: website của khách không gắn link mạng xã hội. Dán đường dẫn kênh vào ô "Thêm kênh".
+- Search Console chưa có số hoặc "Tìm cơ hội" ra 0: property mới cần vài ngày đến vài tuần mới đủ số liệu.
+- Từ khóa không có lượt tìm, không đo được thứ hạng: DataForSEO chưa kết nối hoặc hết hạn mức.
+- Proposal thiếu mục mạng xã hội: chưa quét thương hiệu. Quét xong thì tạo proposal mới.
+- Trang bìa proposal thiếu logo hoặc người lập: điền ở "Thông tin agency".
+- Sửa proposal xong không thấy đổi trong file: phải bấm "Lưu và xuất lại file" và chờ file mới.
+- Không đăng nhập được: email chưa được thêm ở "Người dùng"; nhờ quản trị viên thêm.
+
+# GIỚI HẠN CỦA TOOL (nói thật khi được hỏi)
+- Chưa có: proposal tiếng Anh, theo dõi nhắc tên thương hiệu và cảm xúc trên mạng, hiện diện trong câu trả lời của AI (ChatGPT, Gemini), gợi ý link nội bộ tự động, so khoảng trống backlink với đối thủ, biểu đồ trong proposal, tự đăng bài lên mạng xã hội.
+- Tool không tự sửa website của khách và không tự gửi tin nhắn cho khách: tool tạo tài liệu và tin nhắn mẫu, người dùng gửi.
+- Zalo OA không lấy số tự động được.
+`.trim();

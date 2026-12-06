@@ -64,3 +64,43 @@ export async function askClaude<T extends z.ZodType>(opts: AskOpts<T>): Promise<
   }
   return out;
 }
+
+type ChatOpts = {
+  operation: string;
+  /** Các khối system theo thứ tự; khối có cache nên là phần cố định, đặt trước phần thay đổi. */
+  system: { text: string; cache?: boolean }[];
+  messages: { role: "user" | "assistant"; content: string }[];
+  model?: string;
+  effort?: "low" | "medium" | "high";
+  maxTokens?: number;
+  signal?: AbortSignal;
+  onText: (text: string) => void;
+};
+
+/** Trò chuyện có stream: gọi onText cho từng đoạn chữ, trả về lý do dừng và chi phí. */
+export async function streamChat(opts: ChatOpts): Promise<{ stopReason: string | null; costUsd: number }> {
+  if (!features.claude) throw new Error("Chưa cấu hình Claude API.");
+  const model = opts.model ?? env.claudeModel;
+  const stream = getClient().messages.stream(
+    {
+      model,
+      max_tokens: opts.maxTokens ?? 4000,
+      system: opts.system.map((s) => ({ type: "text" as const, text: s.text, ...(s.cache ? { cache_control: { type: "ephemeral" as const } } : {}) })),
+      messages: opts.messages,
+      output_config: { effort: opts.effort ?? "low" },
+    } as any,
+    { signal: opts.signal },
+  );
+  for await (const event of stream) {
+    if (event.type === "content_block_delta" && event.delta.type === "text_delta") opts.onText(event.delta.text);
+  }
+  const msg = await stream.finalMessage();
+  const u = msg.usage;
+  const [pin, pout] = PRICES[model] ?? PRICES["claude-opus-5-5"];
+  // Phần đọc từ cache tính 0,1 lần giá, phần ghi cache tính 1,25 lần
+  const read = u.cache_read_input_tokens ?? 0;
+  const write = u.cache_creation_input_tokens ?? 0;
+  const costUsd = ((u.input_tokens + read * 0.1 + write * 1.25) * pin + u.output_tokens * pout) / 1_000_000;
+  await recordUsage(null, "claude", opts.operation, costUsd, u.input_tokens + read + write + u.output_tokens);
+  return { stopReason: msg.stop_reason, costUsd };
+}
