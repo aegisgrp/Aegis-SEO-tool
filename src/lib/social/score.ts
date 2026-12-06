@@ -1,5 +1,5 @@
 // Chấm điểm sức mạnh thương hiệu. Mục thiếu dữ liệu được ghi "chưa chấm" và không tính vào điểm chung.
-import { BENCHMARKS } from "./benchmarks";
+import { GLOBAL, type Resolved } from "./benchmarks";
 import { PLATFORMS, type Metrics, type Platform } from "./types";
 
 export type SubScore = { id: string; label: string; weight: number; score: number | null; note: string };
@@ -17,8 +17,8 @@ const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.l
 const r = (n: number | null) => (n == null ? null : Math.round(n));
 
 /** Điểm hoạt động của một kênh: tần suất đăng so với mốc và độ mới của bài gần nhất. */
-export function activityScore(platform: Platform, m: Metrics): number | null {
-  const b = BENCHMARKS[platform].postsPerMonth;
+export function activityScore(platform: Platform, m: Metrics, bench: Resolved = GLOBAL[platform]): number | null {
+  const b = bench.postsPerMonth;
   if (m.postsPerMonth == null && m.lastPostDays == null) return null;
   const freq = m.postsPerMonth == null || !b ? null : clamp((m.postsPerMonth / b) * 100);
   const d = m.lastPostDays;
@@ -29,15 +29,15 @@ export function activityScore(platform: Platform, m: Metrics): number | null {
 }
 
 /** Điểm tương tác: bằng mốc tham chiếu được 75 điểm, gấp rưỡi trở lên được 100. */
-export function engagementScore(platform: Platform, m: Metrics): number | null {
-  const b = BENCHMARKS[platform].er;
+export function engagementScore(platform: Platform, m: Metrics, bench: Resolved = GLOBAL[platform]): number | null {
+  const b = bench.er;
   if (m.engagementRate == null || !b) return null;
   const ratio = m.engagementRate / b;
   return Math.round(clamp(ratio <= 1 ? ratio * 75 : 75 + (ratio - 1) * 50));
 }
 
-export function channelScore(platform: Platform, m: Metrics): number | null {
-  const parts = [activityScore(platform, m), engagementScore(platform, m)].filter((x): x is number => x != null);
+export function channelScore(platform: Platform, m: Metrics, bench: Resolved = GLOBAL[platform]): number | null {
+  const parts = [activityScore(platform, m, bench), engagementScore(platform, m, bench)].filter((x): x is number => x != null);
   return r(mean(parts));
 }
 
@@ -48,8 +48,13 @@ export function reputationScore(rating: number | null, reviews: number | null): 
   return Math.round(quality * 0.7 + volume * 0.3);
 }
 
-export function scoreBrand(input: BrandInput): { score: number | null; coverage: number; subs: SubScore[] } {
+export function scoreBrand(input: BrandInput, bench: Record<Platform, Resolved> = GLOBAL): { score: number | null; coverage: number; subs: SubScore[] } {
   const ch = input.channels;
+  // Ghi rõ đang so với ai, để người đọc không hiểu nhầm điểm
+  const against = (k: "erFrom" | "postsFrom") => {
+    const from = new Set(ch.map((c) => bench[c.platform][k]).filter(Boolean));
+    return from.size === 2 ? "nhóm đối thủ, kênh thiếu đối thủ thì so với mốc toàn cầu" : from.has("peers") ? "nhóm đối thủ đã chọn" : "mốc toàn cầu";
+  };
   const present = new Set(ch.map((c) => c.platform));
   const subs: SubScore[] = [];
 
@@ -65,11 +70,11 @@ export function scoreBrand(input: BrandInput): { score: number | null; coverage:
     subs.push({ id: "presence", label: "Hiện diện và nhất quán", weight: 15, score: r(breadth * 50 + (mean(parts.slice(1)) ?? 0) * 0.5), note: `Có ${present.size} trên ${CORE.length} nền tảng chính` });
   } else subs.push({ id: "presence", label: "Hiện diện và nhất quán", weight: 15, score: 0, note: "Chưa xác nhận kênh nào" });
 
-  const act = ch.map((c) => activityScore(c.platform, c.metrics)).filter((x): x is number => x != null);
-  subs.push({ id: "activity", label: "Mức độ hoạt động", weight: 20, score: r(mean(act)), note: act.length ? `Tính trên ${act.length} kênh có dữ liệu bài đăng` : "Chưa có dữ liệu bài đăng" });
+  const act = ch.map((c) => activityScore(c.platform, c.metrics, bench[c.platform])).filter((x): x is number => x != null);
+  subs.push({ id: "activity", label: "Mức độ hoạt động", weight: 20, score: r(mean(act)), note: act.length ? `So với ${against("postsFrom")}, trên ${act.length} kênh có dữ liệu bài đăng` : "Chưa có dữ liệu bài đăng" });
 
-  const eng = ch.map((c) => engagementScore(c.platform, c.metrics)).filter((x): x is number => x != null);
-  subs.push({ id: "engagement", label: "Tương tác", weight: 20, score: r(mean(eng)), note: eng.length ? `So với mốc tham chiếu, trên ${eng.length} kênh` : "Chưa có số tương tác" });
+  const eng = ch.map((c) => engagementScore(c.platform, c.metrics, bench[c.platform])).filter((x): x is number => x != null);
+  subs.push({ id: "engagement", label: "Tương tác", weight: 20, score: r(mean(eng)), note: eng.length ? `So với ${against("erFrom")}, trên ${eng.length} kênh` : "Chưa có số tương tác" });
 
   const rated = ch.find((c) => c.metrics.rating != null);
   const rep = rated ? reputationScore(rated.metrics.rating, rated.metrics.reviews) : null;

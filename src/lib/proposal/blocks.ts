@@ -138,11 +138,23 @@ const BUILD: Record<string, Builder> = {
     if (chans.length) {
       out.push({
         t: "table",
-        head: ["Kênh", "Người theo dõi", "Bài mỗi tháng", "Tỷ lệ tương tác", "Mốc tham chiếu", "Điểm"],
+        head: ["Kênh", "Người theo dõi", "Bài mỗi tháng", "Tỷ lệ tương tác", "Mốc so sánh", "Điểm"],
         widths: [20, 17, 15, 17, 17, 14],
-        rows: chans.map((p) => [p.label, num(p.followers), num(p.postsPerMonth), num(p.engagementRate, "%"), num(p.benchmark, "%"), p.score == null ? "Chưa chấm" : `${sc(p.score)}/100`]),
+        rows: chans.map((p) => [p.label, num(p.followers), num(p.postsPerMonth), num(p.engagementRate, "%"), p.benchmark == null ? "–" : `${num(p.benchmark, "%")}${p.benchmarkFrom === "peers" ? " (nhóm đối thủ)" : p.benchmarkFrom === "global" ? " (toàn cầu)" : ""}`, p.score == null ? "Chưa chấm" : `${sc(p.score)}/100`]),
       });
-      out.push({ t: "p", muted: true, text: "Tỷ lệ tương tác tính bằng tổng tương tác trung bình mỗi bài chia cho số người theo dõi. Mốc tham chiếu là số trung bình toàn cầu năm 2026, dùng để định hướng." });
+      out.push({ t: "p", muted: true, text: `Tỷ lệ tương tác tính bằng tổng tương tác trung bình mỗi bài chia cho số người theo dõi. ${b.compare?.text ?? "Mốc so sánh là số trung bình toàn cầu năm 2026, dùng để định hướng."}` });
+      const peerRows = (b.compare?.rows ?? []).filter((r) => r.platform !== "gmaps");
+      if (peerRows.length) {
+        out.push({ t: "h2", text: "So với nhóm đối thủ" });
+        out.push({ t: "p", text: `Số liệu công khai của các kênh đối thủ${b.compare?.industry ? ` ngành ${b.compare.industry}` : ""}${b.compare?.region ? ` tại ${b.compare.region}` : ""}, đặt cạnh kênh của ${d.client.brand}.` });
+        const mine = chans.map((p) => [`${d.client.brand}`, p.label, num(p.followers), num(p.postsPerMonth), num(p.engagementRate, "%")]);
+        out.push({
+          t: "table",
+          head: ["Thương hiệu", "Kênh", "Người theo dõi", "Bài mỗi tháng", "Tỷ lệ tương tác"],
+          widths: [30, 16, 19, 16, 19],
+          rows: [...mine, ...peerRows.map((r) => [r.owner, r.label, num(r.followers), num(r.postsPerMonth), num(r.engagementRate, "%")])],
+        });
+      }
       for (const p of chans) {
         if (!p.notes.length) continue;
         out.push({ t: "h3", text: p.label }, { t: "list", items: p.notes });
@@ -222,7 +234,10 @@ const BUILD: Record<string, Builder> = {
     }
     if (d.brand) {
       items.push("Mạng xã hội: chỉ dùng số liệu công khai của các kênh chính thức tại thời điểm quét; số do khách hàng cung cấp được ghi rõ nguồn.");
-      items.push("Mốc tham chiếu mạng xã hội là số trung bình toàn cầu năm 2026 do các đơn vị nghiên cứu công bố, không riêng cho Việt Nam hay một ngành cụ thể.");
+      if (d.brand.compare && d.brand.compare.mode !== "global") {
+        items.push(`Mốc so sánh mạng xã hội: mức trung vị của ${d.brand.compare.peerCount} đối thủ do bên tư vấn chọn${d.brand.compare.industry ? `, cùng ngành ${d.brand.compare.industry}` : ""}${d.brand.compare.region ? `, cùng khu vực ${d.brand.compare.region}` : ""}, lấy từ số liệu công khai của họ. Nhóm nhỏ nên con số chỉ phản ánh các đối thủ này, không đại diện cho cả ngành.`);
+        if (d.brand.compare.mode === "mixed") items.push("Nền tảng chưa đủ đối thủ có số liệu thì dùng mốc trung bình toàn cầu năm 2026 do các đơn vị nghiên cứu công bố.");
+      } else items.push("Mốc so sánh mạng xã hội là số trung bình toàn cầu năm 2026 do các đơn vị nghiên cứu công bố, không riêng cho Việt Nam hay một ngành cụ thể.");
     }
     items.push("Các con số ước tính (nếu có) là dự báo dựa trên dữ liệu hiện tại, không phải cam kết kết quả.");
     items.push("Phần nhận định được soạn với hỗ trợ của công cụ AI và đã được người phụ trách rà soát.");

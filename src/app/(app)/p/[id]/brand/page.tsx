@@ -8,7 +8,9 @@ import type { BrandLite } from "@/lib/proposal/types";
 import { PageHead, Card, Badge, Bar, Empty, fmtDate, fmtNum, shortUrl } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
 import { AutoRefresh } from "@/components/AutoRefresh";
-import { setProfileStatus, removeProfile, addProfile, saveManual, startDiscover, startScan } from "./actions";
+import { peerName } from "@/lib/social/discover";
+import { MIN_PEERS } from "@/lib/social/benchmarks";
+import { setProfileStatus, removeProfile, addProfile, saveManual, startDiscover, startScan, saveCompare, addPeer, rediscoverPeer, removePeer, addPeerProfile } from "./actions";
 
 const tone = (s: number | null) => (s == null ? undefined : s >= 80 ? "good" : s >= 60 ? "warn" : "bad");
 const vn = (n: number | null, d = 2, suffix = "") => (n == null ? "–" : `${n.toLocaleString("vi-VN", { maximumFractionDigits: d })}${suffix}`);
@@ -31,7 +33,13 @@ export default async function BrandPage({ params }: { params: Promise<{ id: stri
   const [run] = await sql`select id from crawl_runs where project_id = ${p.id} and status = 'done' limit 1`;
   const present = new Set(confirmed.map((x) => x.platform as Platform));
   const missing = PLATFORM_ORDER.filter((x) => !present.has(x) && !suggested.some((s) => s.platform === x));
-  const credits = confirmed.reduce((a, x) => a + (PLATFORMS[x.platform as Platform]?.credits ?? 0), 0);
+  // Nhóm so sánh: đối thủ và các kênh của họ. Số liệu đối thủ còn mới (dưới 30 ngày) được dùng lại, không tốn phí.
+  const peerSites = await sql`select id, domain from competitors where project_id = ${p.id} order by id`;
+  const peerProfiles = await sql`
+    select sp.*, exists (select 1 from social_snapshots s where s.profile_id = sp.id and s.status in ('done','manual') and s.created_at > now() - interval '30 days') as fresh
+    from social_profiles sp where sp.project_id = ${p.id} and sp.is_competitor and sp.status = 'confirmed' order by sp.platform, sp.id`;
+  const peerCredits = peerProfiles.filter((x) => !x.fresh).reduce((a, x) => a + (PLATFORMS[x.platform as Platform]?.credits ?? 0), 0);
+  const credits = confirmed.reduce((a, x) => a + (PLATFORMS[x.platform as Platform]?.credits ?? 0), 0) + peerCredits;
   const data = scan?.data?.proposal as BrandLite | undefined;
   const failed = (scan?.data?.failed ?? []) as { platform: Platform; error: string }[];
   const [recs] = await sql`select count(*)::int as n from tasks where project_id = ${p.id} and pillar in ('social','brand') and status in ('proposed','approved','in_progress')`;
@@ -120,7 +128,58 @@ export default async function BrandPage({ params }: { params: Promise<{ id: stri
         {missing.length > 0 && <p className="small faint mt-s">Chưa có kênh trên: {missing.map((m) => PLATFORMS[m].label).join(", ")}. Nếu thương hiệu có kênh ở đó, dán đường dẫn vào ô trên.</p>}
       </Card>
 
-      <Card title="Bước 2: Quét và chấm điểm" className="mb">
+      <Card title="Bước 2: Chọn nhóm so sánh (không bắt buộc)" className="mb">
+        <p className="small muted">
+          Thêm vài đối thủ cùng ngành, cùng khu vực. Tool lấy số liệu công khai trên kênh của họ và dùng mức ở giữa nhóm làm mốc để chấm điểm, thay cho mốc trung bình toàn cầu.
+          Nền tảng nào có từ {MIN_PEERS} đối thủ có kênh thì so với nhóm, chưa đủ thì vẫn so với mốc toàn cầu và được ghi rõ.
+        </p>
+        <form action={saveCompare} className="row mb">
+          <input type="hidden" name="pid" value={p.id} />
+          <div className="field" style={{ flex: 1, minWidth: 200, marginBottom: 0 }}><label>Ngành</label><input name="industry" defaultValue={p.industry ?? ""} placeholder="Ví dụ: dịch vụ pháp lý" /></div>
+          <div className="field" style={{ flex: 1, minWidth: 200, marginBottom: 0 }}><label>Khu vực</label><input name="region" defaultValue={p.region ?? ""} placeholder="Ví dụ: TP. Hồ Chí Minh" /></div>
+          <div style={{ alignSelf: "end" }}><SubmitButton className="btn">Lưu</SubmitButton></div>
+        </form>
+
+        {peerSites.length > 0 && (
+          <div className="req-list mb">
+            {peerSites.map((c) => {
+              const owner = peerName(c.domain);
+              const chans = peerProfiles.filter((x) => x.owner === owner);
+              return (
+                <div key={c.id} className="req">
+                  <div className="row between">
+                    <span><strong>{owner}</strong> <span className="small faint">{chans.length ? `${chans.length} kênh` : "chưa tìm thấy kênh nào trên website của họ, dán đường dẫn kênh bên dưới"}</span></span>
+                    <span className="nowrap">
+                      <form action={rediscoverPeer} className="inline-form"><input type="hidden" name="pid" value={p.id} /><input type="hidden" name="peerId" value={c.id} /><SubmitButton className="btn sm" pendingText="Đang tìm...">Tìm kênh</SubmitButton></form>
+                      <form action={removePeer} className="inline-form"><input type="hidden" name="pid" value={p.id} /><input type="hidden" name="peerId" value={c.id} /><SubmitButton className="btn sm" confirm={`Gỡ ${owner} khỏi danh sách đối thủ của project (cả ở phần từ khóa)?`}>Gỡ</SubmitButton></form>
+                    </span>
+                  </div>
+                  {chans.map((x) => (
+                    <div key={x.id} className="row between small mt-s">
+                      <span><Badge>{PLATFORMS[x.platform as Platform]?.label ?? x.platform}</Badge> <a href={x.url} target="_blank" rel="noreferrer">{shortUrl(x.url)}</a> <span className="faint">{x.fresh ? "đã có số liệu dưới 30 ngày" : PLATFORMS[x.platform as Platform]?.auto ? "sẽ lấy số ở lần quét tới" : "nền tảng này không lấy tự động được"}</span></span>
+                      <form action={removeProfile} className="inline-form"><Hidden pid={p.id} id={x.id} /><SubmitButton className="btn sm">Không phải kênh của họ</SubmitButton></form>
+                    </div>
+                  ))}
+                  <form action={addPeerProfile} className="row mt-s">
+                    <input type="hidden" name="pid" value={p.id} /><input type="hidden" name="owner" value={owner} />
+                    <input name="url" placeholder={`Dán đường dẫn một kênh của ${owner}`} style={{ flex: 1, minWidth: 240 }} required />
+                    <SubmitButton className="btn sm">Thêm kênh</SubmitButton>
+                  </form>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <form action={addPeer} className="row">
+          <input type="hidden" name="pid" value={p.id} />
+          <input name="website" placeholder="Website của đối thủ, ví dụ congtyluatabc.vn" style={{ flex: 1, minWidth: 260 }} required />
+          <SubmitButton className="btn" pendingText="Đang tìm kênh...">Thêm đối thủ</SubmitButton>
+        </form>
+        <p className="small faint mt-s">Nên chọn 3 đến 5 đối thủ cùng quy mô, cùng thị trường. Danh sách này dùng chung với phần đối thủ ở Từ khóa và Cài đặt.</p>
+      </Card>
+
+      <Card title="Bước 3: Quét và chấm điểm" className="mb">
         {scanning ? (
           <div className="notice">Đang quét: {scanning.progress ?? "đang chờ tới lượt"}. Trang tự cập nhật, thường mất 1 đến 2 phút.</div>
         ) : (
@@ -131,7 +190,7 @@ export default async function BrandPage({ params }: { params: Promise<{ id: stri
               <input type="hidden" name="pid" value={p.id} />
               <SubmitButton pendingText="Đang xếp hàng...">{scan ? "Quét lại" : "Quét thương hiệu"}</SubmitButton>
               <span className="small muted">
-                {confirmed.length === 0 ? "Cần xác nhận ít nhất một kênh ở Bước 1." : `${confirmed.length} kênh đã xác nhận.${features.scrapecreators && credits ? ` Chi phí ước tính: ${credits} credit ScrapeCreators (khoảng ${vn(credits * CREDIT_USD, 3)} USD)${features.claude ? ", cộng phần AI nhận xét dưới 0,2 USD" : ""}.` : ""}`}
+                {confirmed.length === 0 ? "Cần xác nhận ít nhất một kênh ở Bước 1." : `${confirmed.length} kênh đã xác nhận${peerProfiles.length ? `, ${peerProfiles.length} kênh đối thủ` : ""}.${features.scrapecreators && credits ? ` Chi phí ước tính: ${credits} credit ScrapeCreators (khoảng ${vn(credits * CREDIT_USD, 3)} USD)${features.claude ? ", cộng phần AI nhận xét dưới 0,2 USD" : ""}.` : ""}`}
               </span>
             </form>
           </>
@@ -172,15 +231,15 @@ export default async function BrandPage({ params }: { params: Promise<{ id: stri
           <Card title="Từng kênh" className="mb">
             <div className="table-wrap">
               <table>
-                <thead><tr><th>Kênh</th><th className="num">Người theo dõi</th><th className="num">Bài mỗi tháng</th><th className="num">Tương tác</th><th className="num">Mốc tham chiếu</th><th>Bài gần nhất</th><th className="num">Điểm</th><th>Nguồn số liệu</th></tr></thead>
+                <thead><tr><th>Kênh</th><th className="num">Người theo dõi</th><th className="num">Bài mỗi tháng</th><th className="num">Tương tác</th><th className="num">Mốc so sánh</th><th>Bài gần nhất</th><th className="num">Điểm</th><th>Nguồn số liệu</th></tr></thead>
                 <tbody>
                   {data.platforms.map((c) => (
                     <tr key={c.url}>
                       <td><a href={c.url} target="_blank" rel="noreferrer">{c.label}</a>{c.platform === "gmaps" && c.notes.length > 0 && <div className="small faint">{c.notes.join(" ")}</div>}</td>
                       <td className="num">{c.followers == null ? "–" : fmtNum(c.followers)}</td>
-                      <td className="num">{vn(c.postsPerMonth, 1)}</td>
+                      <td className="num">{vn(c.postsPerMonth, 1)}{c.benchmarkPosts != null && <div className="small faint">mốc {vn(c.benchmarkPosts, 1)}</div>}</td>
                       <td className="num">{vn(c.engagementRate, 2, "%")}</td>
-                      <td className="num">{vn(c.benchmark, 2, "%")}</td>
+                      <td className="num">{vn(c.benchmark, 2, "%")}{c.benchmark != null && c.benchmarkFrom && <div className="small faint">{c.benchmarkFrom === "peers" ? "nhóm đối thủ" : "toàn cầu"}</div>}</td>
                       <td>{c.lastPost ?? "–"}</td>
                       <td className="num">{c.score == null ? <span className="small faint">chưa chấm</span> : <Badge tone={tone(c.score)}>{c.score}</Badge>}</td>
                       <td className="small">{c.source}</td>
@@ -190,8 +249,40 @@ export default async function BrandPage({ params }: { params: Promise<{ id: stri
               </table>
             </div>
             {failed.map((f) => <div key={f.platform} className="notice warn mt-s">{PLATFORMS[f.platform]?.label}: không lấy được số tự động ({f.error}). Bạn có thể nhập số tay ở Bước 1 rồi quét lại.</div>)}
-            <p className="small faint mt-s">Tỷ lệ tương tác = tương tác trung bình mỗi bài chia cho số người theo dõi. Mốc tham chiếu là số trung bình toàn cầu năm 2026, dùng để định hướng.</p>
+            <p className="small faint mt-s">Tỷ lệ tương tác = tương tác trung bình mỗi bài chia cho số người theo dõi. {data.compare?.text ?? "Mốc so sánh là số trung bình toàn cầu năm 2026, dùng để định hướng."}{data.compare?.mode === "global" ? " Thêm đối thủ ở Bước 2 để so với đúng ngành và khu vực." : ""}</p>
           </Card>
+
+          {data.compare && data.compare.rows.length > 0 && (
+            <Card title={`So với nhóm đối thủ${data.compare.industry ? ` ngành ${data.compare.industry}` : ""}${data.compare.region ? ` tại ${data.compare.region}` : ""}`} className="mb">
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Nền tảng</th><th>Thương hiệu</th><th className="num">Người theo dõi</th><th className="num">Bài mỗi tháng</th><th className="num">Tương tác</th><th>Bài gần nhất</th></tr></thead>
+                  <tbody>
+                    {PLATFORM_ORDER.filter((pf) => data.compare!.rows.some((r) => r.platform === pf)).flatMap((pf) => {
+                      const mine = data.platforms.filter((c) => c.platform === pf);
+                      const theirs = data.compare!.rows.filter((r) => r.platform === pf);
+                      return [
+                        ...mine.map((c) => (
+                          <tr key={`me-${c.url}`} style={{ background: "#f7f6f3" }}>
+                            <td><strong>{c.label}</strong></td><td><strong>{p.brand_name ?? p.name}</strong></td>
+                            <td className="num"><strong>{c.followers == null ? "–" : fmtNum(c.followers)}</strong></td><td className="num"><strong>{vn(c.postsPerMonth, 1)}</strong></td><td className="num"><strong>{vn(c.engagementRate, 2, "%")}</strong></td><td>{c.lastPost ?? "–"}</td>
+                          </tr>
+                        )),
+                        ...theirs.map((r) => (
+                          <tr key={r.url}>
+                            <td>{r.label}</td><td><a href={r.url} target="_blank" rel="noreferrer">{r.owner}</a></td>
+                            <td className="num">{r.followers == null ? "–" : fmtNum(r.followers)}</td><td className="num">{vn(r.postsPerMonth, 1)}</td><td className="num">{vn(r.engagementRate, 2, "%")}</td><td>{r.lastPostDays == null ? "–" : `${r.lastPostDays} ngày trước`}</td>
+                          </tr>
+                        )),
+                      ];
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {((scan.data?.peersFailed ?? []) as { owner: string; platform: Platform; error: string }[]).map((f, i) => <div key={i} className="notice warn mt-s">{f.owner}, {PLATFORMS[f.platform]?.label}: không lấy được số liệu ({f.error}).</div>)}
+              <p className="small faint mt-s">Số liệu công khai tại thời điểm quét. Nhóm nhỏ nên chỉ phản ánh các đối thủ đã chọn, không đại diện cho cả ngành.</p>
+            </Card>
+          )}
 
           {data.review && (
             <Card title="Nhận xét nội dung đăng tải" actions={<Badge tone="info">AI viết</Badge>} className="mb">

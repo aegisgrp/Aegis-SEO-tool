@@ -4,7 +4,7 @@ import { features } from "../env";
 import { upsertRecommendation, closeResolved, type RecInput } from "../recommendations";
 import { assignPhases } from "../roadmap";
 import type { BrandLite, PlatformLite } from "../proposal/types";
-import { BENCHMARKS } from "./benchmarks";
+import { FROM_LABEL, MIN_PEERS, resolveBenchmarks, type PeerInput, type Resolved } from "./benchmarks";
 import { computeMetrics } from "./metrics";
 import { fetchProfile } from "./platforms";
 import { reviewContent, type ChannelResult, type Review } from "./review";
@@ -28,14 +28,15 @@ async function brandSearch(projectId: number, brand: string, domain: string) {
   return { position: hits.reduce((a, r) => a + num(r.position) * num(r.impressions), 0) / imp, clicks: hits.reduce((a, r) => a + num(r.clicks), 0), impressions: imp, queries: hits.length };
 }
 
-function notes(platform: Platform, m: Metrics, failed: string | null): string[] {
-  const b = BENCHMARKS[platform];
+const mark = (from: Resolved["erFrom"]) => (from ? `mốc ${FROM_LABEL[from]}` : "mốc so sánh");
+
+function notes(platform: Platform, m: Metrics, failed: string | null, b: Resolved): string[] {
   const out: string[] = [];
   if (failed) out.push(`Không lấy được số liệu tự động: ${failed}. Có thể nhập tay trong tool.`);
-  if (m.followers != null) out.push(`${vn(m.followers, 0)} người theo dõi${m.manual.includes("followers") ? " (số nhập tay)" : ""}.`);
-  if (m.postsPerMonth != null) out.push(`Khoảng ${vn(m.postsPerMonth, 1)} bài mỗi tháng${b.postsPerMonth ? `, mốc tham chiếu ${b.postsPerMonth} bài` : ""}${m.manual.includes("posts_per_month") ? " (số nhập tay)" : ""}.`);
+  if (m.followers != null) out.push(`${vn(m.followers, 0)} người theo dõi${b.followers != null ? `, trung vị nhóm đối thủ ${vn(b.followers, 0)}` : ""}${m.manual.includes("followers") ? " (số nhập tay)" : ""}.`);
+  if (m.postsPerMonth != null) out.push(`Khoảng ${vn(m.postsPerMonth, 1)} bài mỗi tháng${b.postsPerMonth ? `, ${mark(b.postsFrom)} ${vn(b.postsPerMonth, 1)} bài` : ""}${m.manual.includes("posts_per_month") ? " (số nhập tay)" : ""}.`);
   if (m.lastPostDays != null) out.push(m.lastPostDays === 0 ? "Bài gần nhất đăng hôm nay." : `Bài gần nhất đăng cách đây ${m.lastPostDays} ngày.`);
-  if (m.engagementRate != null) out.push(`Tỷ lệ tương tác ${vn(m.engagementRate)}%${b.er ? `, mốc tham chiếu ${vn(b.er)}%` : ""}${m.manual.includes("engagement_rate") ? " (số nhập tay)" : ""}.`);
+  if (m.engagementRate != null) out.push(`Tỷ lệ tương tác ${vn(m.engagementRate)}%${b.er ? `, ${mark(b.erFrom)} ${vn(b.er)}%` : ""}${m.manual.includes("engagement_rate") ? " (số nhập tay)" : ""}.`);
   if (m.avgViews != null) out.push(`Trung bình ${vn(m.avgViews, 0)} lượt xem mỗi video.`);
   if (m.rating != null) out.push(`${vn(m.rating, 1)} sao${m.reviews != null ? ` từ ${vn(m.reviews, 0)} đánh giá` : ""}.`);
   if (m.hasBio === false) out.push("Phần giới thiệu còn trống hoặc quá ngắn.");
@@ -46,7 +47,7 @@ function notes(platform: Platform, m: Metrics, failed: string | null): string[] 
 type Ch = ChannelResult & { profileId: number; onWebsite: boolean; failed: string | null; source: string };
 
 /** Đề xuất theo quy tắc, có số liệu làm bằng chứng. */
-function ruleRecs(projectId: number, chs: Ch[], missing: Platform[], search: Awaited<ReturnType<typeof brandSearch>>, host: string): { recs: RecInput[]; evaluated: Set<string> } {
+function ruleRecs(projectId: number, chs: Ch[], missing: Platform[], search: Awaited<ReturnType<typeof brandSearch>>, host: string, bench: Record<Platform, Resolved>): { recs: RecInput[]; evaluated: Set<string> } {
   const recs: RecInput[] = [];
   const evaluated = new Set<string>();
   const add = (ref: string, cond: boolean, r: Omit<RecInput, "projectId" | "source" | "ref">) => {
@@ -55,7 +56,7 @@ function ruleRecs(projectId: number, chs: Ch[], missing: Platform[], search: Awa
   };
   for (const c of chs) {
     const L = PLATFORMS[c.platform].label;
-    const b = BENCHMARKS[c.platform];
+    const b = bench[c.platform];
     const m = c.metrics;
     if (m.lastPostDays != null) {
       add(`${c.platform}:inactive`, m.lastPostDays > 30, {
@@ -66,13 +67,13 @@ function ruleRecs(projectId: number, chs: Ch[], missing: Platform[], search: Awa
     if (m.postsPerMonth != null && b.postsPerMonth) {
       add(`${c.platform}:frequency`, (m.lastPostDays ?? 0) <= 30 && m.postsPerMonth < b.postsPerMonth * 0.5, {
         title: `Tăng tần suất đăng trên ${L} lên khoảng ${Math.ceil(b.postsPerMonth / 2)} bài mỗi tháng`, pillar: "social", kind: "opportunity", impact: 16, effort: "M", owner: "social",
-        details: { why: `Kênh đang đăng thưa hơn nhiều so với mốc tham chiếu nên ít xuất hiện với người theo dõi.`, evidence: [{ label: "Bài mỗi tháng hiện tại", value: vn(m.postsPerMonth, 1) }, { label: "Mốc tham chiếu", value: `${b.postsPerMonth} bài mỗi tháng` }], steps: ["Lập lịch nội dung theo tháng, chia theo 3 đến 4 nhóm chủ đề.", "Tái sử dụng bài viết trên website thành bài ngắn cho mạng xã hội.", "Xem lại số tương tác sau mỗi tháng để giữ chủ đề hiệu quả."], verify: `Trong 30 ngày có từ ${Math.ceil(b.postsPerMonth / 2)} bài trở lên.`, examples: [{ url: c.url }] },
+        details: { why: b.postsFrom === "peers" ? `Kênh đang đăng thưa hơn nhiều so với các đối thủ cùng nhóm so sánh nên ít xuất hiện với người theo dõi hơn họ.` : `Kênh đang đăng thưa hơn nhiều so với mốc toàn cầu nên ít xuất hiện với người theo dõi.`, evidence: [{ label: "Bài mỗi tháng hiện tại", value: vn(m.postsPerMonth, 1) }, { label: b.postsFrom === "peers" ? `Trung vị của ${b.peers} đối thủ` : "Mốc toàn cầu", value: `${vn(b.postsPerMonth, 1)} bài mỗi tháng` }], steps: ["Lập lịch nội dung theo tháng, chia theo 3 đến 4 nhóm chủ đề.", "Tái sử dụng bài viết trên website thành bài ngắn cho mạng xã hội.", "Xem lại số tương tác sau mỗi tháng để giữ chủ đề hiệu quả."], verify: `Trong 30 ngày có từ ${Math.ceil(b.postsPerMonth / 2)} bài trở lên.`, examples: [{ url: c.url }] },
       });
     }
     if (m.engagementRate != null && b.er) {
       add(`${c.platform}:engagement`, m.engagementRate < b.er * 0.5, {
         title: `Cải thiện tương tác trên ${L}`, pillar: "social", kind: "opportunity", impact: 18, effort: "M", owner: "social",
-        details: { why: `Tỷ lệ tương tác thấp hơn một nửa mốc tham chiếu: bài đăng chưa khiến người theo dõi phản hồi.`, evidence: [{ label: "Tỷ lệ tương tác", value: `${vn(m.engagementRate)}%` }, { label: "Mốc tham chiếu", value: `${vn(b.er)}%` }, { label: "Số bài đã phân tích", value: String(m.postsAnalyzed) }], steps: ["Xem 3 bài có tương tác cao nhất và làm thêm bài cùng dạng.", "Mở đầu bài bằng câu hỏi hoặc tình huống cụ thể của khách.", "Kết bài bằng một lời kêu gọi rõ ràng: bình luận, nhắn tin hoặc xem bài trên website.", "Trả lời mọi bình luận trong 24 giờ."], verify: `Tỷ lệ tương tác trung bình 30 ngày đạt từ ${vn(b.er * 0.5)}% trở lên.`, examples: [{ url: c.url }] },
+        details: { why: b.erFrom === "peers" ? `Tỷ lệ tương tác thấp hơn một nửa mức của các đối thủ cùng nhóm so sánh: bài đăng chưa khiến người theo dõi phản hồi.` : `Tỷ lệ tương tác thấp hơn một nửa mốc toàn cầu: bài đăng chưa khiến người theo dõi phản hồi.`, evidence: [{ label: "Tỷ lệ tương tác", value: `${vn(m.engagementRate)}%` }, { label: b.erFrom === "peers" ? `Trung vị của ${b.peers} đối thủ` : "Mốc toàn cầu", value: `${vn(b.er)}%` }, { label: "Số bài đã phân tích", value: String(m.postsAnalyzed) }], steps: ["Xem 3 bài có tương tác cao nhất và làm thêm bài cùng dạng.", "Mở đầu bài bằng câu hỏi hoặc tình huống cụ thể của khách.", "Kết bài bằng một lời kêu gọi rõ ràng: bình luận, nhắn tin hoặc xem bài trên website.", "Trả lời mọi bình luận trong 24 giờ."], verify: `Tỷ lệ tương tác trung bình 30 ngày đạt từ ${vn(b.er * 0.5)}% trở lên.`, examples: [{ url: c.url }] },
       });
     }
   }
@@ -108,9 +109,32 @@ function ruleRecs(projectId: number, chs: Ch[], missing: Platform[], search: Awa
   return { recs, evaluated };
 }
 
+type Peer = { owner: string; platform: Platform; url: string; metrics: Metrics; asOf: Date; failed: string | null };
+
+/** Mô tả đang so với ai và bảng số liệu từng kênh của nhóm đối thủ (để hiện trong tool và proposal). */
+export function compareGroup(chs: { platform: Platform }[], peers: Peer[], bench: Record<Platform, Resolved>, industry: string | null, region: string | null): NonNullable<BrandLite["compare"]> {
+  const ok = peers.filter((x) => !x.failed && (x.metrics.followers != null || x.metrics.postsPerMonth != null || x.metrics.engagementRate != null));
+  const owners = new Set(ok.map((x) => x.owner));
+  const mine = [...new Set(chs.map((c) => c.platform))].filter((pf) => bench[pf].er != null || bench[pf].postsPerMonth != null);
+  const byPeers = mine.filter((pf) => bench[pf].erFrom === "peers" || bench[pf].postsFrom === "peers");
+  const byGlobal = mine.filter((pf) => bench[pf].erFrom !== "peers" && bench[pf].postsFrom !== "peers");
+  const mode = !byPeers.length ? "global" : byGlobal.length ? "mixed" : "peers";
+  const who = `${owners.size} đối thủ${industry ? ` ngành ${industry}` : ""}${region ? ` tại ${region}` : ""}`;
+  const text =
+    mode === "global"
+      ? owners.size
+        ? `Chưa đủ ${MIN_PEERS} đối thủ có số liệu trên cùng một nền tảng, nên đang so với mốc trung bình toàn cầu năm 2026 (mọi ngành).`
+        : "Chưa có nhóm đối thủ để so sánh, nên đang so với mốc trung bình toàn cầu năm 2026 (mọi ngành)."
+      : `Mốc so sánh là mức trung vị của ${who}.` + (mode === "mixed" ? ` Riêng ${byGlobal.map((pf) => PLATFORMS[pf].label).join(", ")} chưa đủ ${MIN_PEERS} đối thủ có số liệu nên dùng mốc toàn cầu.` : "");
+  return {
+    industry, region, mode, text, peerCount: owners.size,
+    rows: ok.map((x) => ({ owner: x.owner, platform: x.platform, label: PLATFORMS[x.platform].label, url: x.url, followers: x.metrics.followers, postsPerMonth: x.metrics.postsPerMonth, engagementRate: x.metrics.engagementRate, lastPostDays: x.metrics.lastPostDays, asOf: day(x.asOf) })),
+  };
+}
+
 export async function runBrandScan(projectId: number, scanId: number, progress: (m: string) => Promise<void>) {
   const started = new Date();
-  const [p] = await sql`select name, brand_name, domain, industry from projects where id = ${projectId}`;
+  const [p] = await sql`select name, brand_name, domain, industry, region from projects where id = ${projectId}`;
   const brand = (p.brand_name as string) || (p.name as string).replace(/\s*\(.*\)$/, "");
   const host = (p.domain as string).replace(/^https?:\/\//, "").replace(/\/$/, "");
   const profiles = await sql`select * from social_profiles where project_id = ${projectId} and status = 'confirmed' and not is_competitor order by platform, id`;
@@ -140,19 +164,50 @@ export async function runBrandScan(projectId: number, scanId: number, progress: 
       values (${scanId}, ${pr.id}, ${platform}, ${data ? "done" : failed ? "failed" : "manual"}, ${source}, ${sql.json(metrics as any)}, ${sql.json((data?.posts ?? []).slice(0, 15) as any)}, ${failed})`;
   }
 
+  // Nhóm so sánh: kênh của đối thủ cùng ngành, cùng khu vực. Số liệu còn mới (dưới 30 ngày) thì dùng lại để không tốn phí.
+  const peerProfiles = await sql`select * from social_profiles where project_id = ${projectId} and status = 'confirmed' and is_competitor order by owner, platform, id`;
+  const peers: Peer[] = [];
+  for (const pr of peerProfiles) {
+    const platform = pr.platform as Platform;
+    const owner = (pr.owner as string) || "Đối thủ";
+    const [old] = await sql`select metrics, created_at from social_snapshots where profile_id = ${pr.id} and status in ('done','manual') and created_at > now() - interval '30 days' order by id desc limit 1`;
+    const manual = (pr.manual ?? {}) as Manual;
+    if (old && !Object.keys(manual).length) {
+      peers.push({ owner, platform, url: pr.url, metrics: old.metrics as Metrics, asOf: new Date(old.created_at), failed: null });
+      continue;
+    }
+    let data: ProfileData | null = null;
+    let failed: string | null = null;
+    if (PLATFORMS[platform].auto && features.scrapecreators) {
+      await progress(`Đang lấy số liệu đối thủ: ${PLATFORMS[platform].label} của ${owner}`);
+      try {
+        data = await fetchProfile(platform, { projectId, url: pr.url, handle: pr.handle });
+      } catch (e) {
+        failed = String((e as Error).message).replace(/^ScrapeCreators: /, "").slice(0, 200);
+      }
+    }
+    const metrics = computeMetrics(data, manual, owner);
+    if (data || metrics.manual.length) {
+      await sql`insert into social_snapshots (scan_id, profile_id, platform, status, source, metrics, posts, error)
+        values (${scanId}, ${pr.id}, ${platform}, ${data ? "done" : "manual"}, ${data ? data.source : "Nhập tay"}, ${sql.json(metrics as any)}, ${sql.json([] as any)}, null)`;
+    }
+    peers.push({ owner, platform, url: pr.url, metrics, asOf: started, failed });
+  }
+  const bench = resolveBenchmarks(peers.filter((x) => !x.failed) as PeerInput[]);
+
   const search = await brandSearch(projectId, brand, host).catch(() => null);
-  const result = scoreBrand({ websiteScore: run?.score == null ? null : num(run.score), channels: chs.map((c) => ({ platform: c.platform, metrics: c.metrics, onWebsite: c.onWebsite })), brandSearch: search });
+  const result = scoreBrand({ websiteScore: run?.score == null ? null : num(run.score), channels: chs.map((c) => ({ platform: c.platform, metrics: c.metrics, onWebsite: c.onWebsite })), brandSearch: search }, bench);
   const present = new Set(chs.map((c) => c.platform));
   const missing = PLATFORM_ORDER.filter((x) => !present.has(x));
 
   let review: Review | null = null;
   if (features.claude) {
     await progress("AI đọc nội dung bài đăng");
-    review = await reviewContent(projectId, brand, p.industry, chs).catch(() => null);
+    review = await reviewContent(projectId, brand, p.industry, chs, { region: p.region, bench }).catch(() => null);
   }
 
   // Đề xuất: theo quy tắc (có số liệu) và theo nhận xét của AI
-  const { recs, evaluated } = ruleRecs(projectId, chs, missing, search, host);
+  const { recs, evaluated } = ruleRecs(projectId, chs, missing, search, host, bench);
   const labelToPlatform = new Map(chs.map((c) => [PLATFORMS[c.platform].label.toLowerCase(), c]));
   const aiRefs = new Set<string>();
   const counter: Record<string, number> = {};
@@ -171,8 +226,9 @@ export async function runBrandScan(projectId: number, scanId: number, progress: 
 
   const platforms: PlatformLite[] = chs.map((c) => ({
     platform: c.platform, label: PLATFORMS[c.platform].label, url: c.url, handle: null,
-    followers: c.metrics.followers, postsPerMonth: c.metrics.postsPerMonth, engagementRate: c.metrics.engagementRate, benchmark: BENCHMARKS[c.platform].er,
-    lastPost: c.metrics.lastPostDays == null ? null : `${c.metrics.lastPostDays} ngày trước`, score: channelScore(c.platform, c.metrics), status: c.failed ? "failed" : "done", source: c.source, notes: notes(c.platform, c.metrics, c.failed),
+    followers: c.metrics.followers, postsPerMonth: c.metrics.postsPerMonth, engagementRate: c.metrics.engagementRate, benchmark: bench[c.platform].er,
+    benchmarkFrom: bench[c.platform].erFrom, benchmarkPosts: bench[c.platform].postsPerMonth, postsFrom: bench[c.platform].postsFrom, benchmarkFollowers: bench[c.platform].followers,
+    lastPost: c.metrics.lastPostDays == null ? null : `${c.metrics.lastPostDays} ngày trước`, score: channelScore(c.platform, c.metrics, bench[c.platform]), status: c.failed ? "failed" : "done", source: c.source, notes: notes(c.platform, c.metrics, c.failed, bench[c.platform]),
   }));
   const rated = chs.find((c) => c.metrics.rating != null);
   const brandSearchRows: { label: string; value: string }[] = [];
@@ -190,10 +246,11 @@ export async function runBrandScan(projectId: number, scanId: number, progress: 
     reviews: rated ? { rating: rated.metrics.rating, count: rated.metrics.reviews, source: rated.metrics.manual.includes("rating") ? "số nhập tay" : "Google Maps" } : null,
     brandSearch: brandSearchRows,
     review: review ? { strengths: review.strengths, weaknesses: review.weaknesses, themes: review.themes, tone: review.tone } : null,
+    compare: compareGroup(chs, peers, bench, p.industry, p.region),
   };
   const [cost] = await sql`select coalesce(sum(cost_usd), 0) as c from api_usage where project_id = ${projectId} and created_at >= ${started} and provider in ('scrapecreators','claude')`;
   await sql`update brand_scans set status = 'done', score = ${result.score}, coverage = ${result.coverage}, sub_scores = ${sql.json(result.subs as any)},
-    data = ${sql.json({ proposal: lite, failed: chs.filter((c) => c.failed).map((c) => ({ platform: c.platform, error: c.failed })), recs: recs.length } as any)},
+    data = ${sql.json({ proposal: lite, failed: chs.filter((c) => c.failed).map((c) => ({ platform: c.platform, error: c.failed })), peersFailed: peers.filter((x) => x.failed).map((x) => ({ owner: x.owner, platform: x.platform, error: x.failed })), recs: recs.length } as any)},
     ai_used = ${Boolean(review)}, cost_usd = ${num(cost.c)}, error = null, finished_at = now() where id = ${scanId}`;
   return { score: result.score, coverage: result.coverage, channels: chs.length, failed: chs.filter((c) => c.failed).length, recs: recs.length };
 }

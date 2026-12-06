@@ -23,6 +23,7 @@ export type Project = {
   notes: string | null;
   stage: "client" | "prospect";
   industry: string | null;
+  region: string | null;
   created_at: Date;
 };
 

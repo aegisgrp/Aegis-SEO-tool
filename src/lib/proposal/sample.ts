@@ -33,6 +33,14 @@ export const SAMPLE: ProposalData = {
     reviews: { rating: 4.6, count: 38, source: "nhập tay" },
     brandSearch: [{ label: "Website đứng đầu khi tìm tên thương hiệu", value: "Có" }],
     review: { strengths: ["Nội dung chuyên môn rõ ràng."], weaknesses: ["Ít lời kêu gọi liên hệ."], themes: ["Tin pháp luật", "Hoạt động công ty"], tone: "Trang trọng, hơi khô." },
+    compare: {
+      industry: "dịch vụ pháp lý", region: "TP. Hồ Chí Minh", mode: "mixed", peerCount: 2,
+      text: "Mốc so sánh là mức trung vị của 2 đối thủ ngành dịch vụ pháp lý tại TP. Hồ Chí Minh. Riêng TikTok chưa đủ 2 đối thủ có số liệu nên dùng mốc toàn cầu.",
+      rows: [
+        { owner: "doithu-a.example", platform: "facebook", label: "Facebook", url: "https://www.facebook.com/doithua", followers: 4000, postsPerMonth: 6, engagementRate: 0.5, lastPostDays: 3, asOf: "05/12/2026" },
+        { owner: "doithu-b.example", platform: "facebook", label: "Facebook", url: "https://www.facebook.com/doithub", followers: 20000, postsPerMonth: 10, engagementRate: 0.9, lastPostDays: 1, asOf: "05/12/2026" },
+      ],
+    },
   },
   narrative: null,
 };

@@ -81,6 +81,10 @@ export async function updateProject(fd: FormData) {
   for (const c of String(fd.get("competitors") ?? "").split(/[\n,]/).map((s) => s.trim()).filter(Boolean)) {
     await sql`insert into competitors (project_id, domain) values (${id}, ${normDomain(c)}) on conflict do nothing`;
   }
+  // Đối thủ bị gỡ thì gỡ luôn các kênh mạng xã hội của họ khỏi nhóm so sánh
+  await sql`
+    delete from social_profiles sp where sp.project_id = ${id} and sp.is_competitor and sp.owner is not null and not exists (
+      select 1 from competitors c where c.project_id = ${id} and regexp_replace(regexp_replace(lower(c.domain), '^https?://', ''), '^www[.]', '') = sp.owner)`;
   await sql`delete from kpi_targets where project_id = ${id}`;
   for (const line of String(fd.get("kpi") ?? "").split("\n")) {
     const nums = line.match(/\d+(\.\d+)?/g)?.map(Number);

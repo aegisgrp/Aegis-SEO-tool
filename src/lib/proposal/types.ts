@@ -52,6 +52,11 @@ export type PlatformLite = {
   postsPerMonth: number | null;
   engagementRate: number | null;
   benchmark: number | null;
+  /** Nguồn của mốc: nhóm đối thủ hay toàn cầu (bản quét cũ không có các trường này). */
+  benchmarkFrom?: "peers" | "global" | null;
+  benchmarkPosts?: number | null;
+  postsFrom?: "peers" | "global" | null;
+  benchmarkFollowers?: number | null;
   lastPost: string | null;
   score: number | null;
   status: string;
@@ -69,6 +74,15 @@ export type BrandLite = {
   reviews: { rating: number | null; count: number | null; source: string } | null;
   brandSearch: { label: string; value: string }[];
   review: { strengths: string[]; weaknesses: string[]; themes: string[]; tone: string } | null;
+  /** Đang so với ai: nhóm đối thủ cùng ngành, cùng khu vực hay mốc toàn cầu. */
+  compare?: {
+    industry: string | null;
+    region: string | null;
+    mode: "peers" | "mixed" | "global";
+    text: string;
+    peerCount: number;
+    rows: { owner: string; platform: string; label: string; url: string; followers: number | null; postsPerMonth: number | null; engagementRate: number | null; lastPostDays: number | null; asOf: string }[];
+  };
 };
 
 export type ProposalData = {

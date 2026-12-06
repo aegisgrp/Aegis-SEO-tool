@@ -43,3 +43,26 @@ export async function discoverProfiles(projectId: number): Promise<{ found: numb
   }
   return { found: found.size, added };
 }
+
+/** Tên hiển thị của một đối thủ: tên miền không có giao thức và www. */
+export const peerName = (domain: string) => domain.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/.*$/, "").toLowerCase();
+
+/**
+ * Tìm kênh mạng xã hội của một đối thủ từ trang chủ của họ (miễn phí). Kênh tìm thấy được tính vào nhóm so sánh ngay,
+ * người dùng gỡ kênh sai nếu có.
+ */
+export async function discoverPeer(projectId: number, domain: string): Promise<{ found: number; added: number; error?: string }> {
+  const owner = peerName(domain);
+  const home = await fetchUrl(domain.startsWith("http") ? domain : `https://${domain}`, { timeoutMs: 15000 }).catch((e) => ({ body: "", error: String(e?.message ?? e) }) as { body: string; error?: string });
+  if (!home.body) return { found: 0, added: 0, error: home.error ?? "Không đọc được trang chủ" };
+  const links = findSocialLinks(home.body).filter((l) => l.platform !== "gmaps" && l.platform !== "zalo");
+  let added = 0;
+  for (const link of links) {
+    const r = await sql`
+      insert into social_profiles (project_id, platform, url, handle, status, found_via, is_competitor, owner)
+      values (${projectId}, ${link.platform}, ${link.url}, ${link.handle}, 'confirmed', 'website', true, ${owner})
+      on conflict (project_id, platform, url) do nothing returning id`;
+    if (r.length) added++;
+  }
+  return { found: links.length, added };
+}

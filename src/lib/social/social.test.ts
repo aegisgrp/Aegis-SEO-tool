@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { classifySocialUrl, findSocialLinks } from "./urls";
-import { collectSocialLinks } from "./discover";
+import { collectSocialLinks, peerName } from "./discover";
+import { BENCHMARKS, GLOBAL, median, resolveBenchmarks } from "./benchmarks";
+import { compareGroup } from "./scan";
 import { computeMetrics, postsPerMonth } from "./metrics";
 import { activityScore, engagementScore, reputationScore, scoreBrand } from "./score";
 import { n, when } from "./platforms";
@@ -97,4 +99,61 @@ test("điểm thương hiệu: mục thiếu dữ liệu không kéo điểm xu�
   assert.ok(r.score! > 70 && r.score! < 95);
   const empty = scoreBrand({ websiteScore: null, channels: [], brandSearch: null });
   assert.equal(empty.subs.find((s) => s.id === "activity")!.score, null);
+});
+
+const peer = (platform: "facebook" | "instagram" | "tiktok", er: number | null, posts: number | null, followers: number | null) => ({ platform, metrics: { engagementRate: er, postsPerMonth: posts, followers } });
+
+test("mốc theo nhóm đối thủ: đủ 2 kênh thì lấy trung vị, chưa đủ thì dùng mốc toàn cầu", () => {
+  assert.equal(median([3, 1, 2]), 2);
+  assert.equal(median([4, 1]), 2.5);
+  assert.equal(median([]), null);
+  const b = resolveBenchmarks([peer("facebook", 0.6, 6, 2000), peer("facebook", 1.0, 10, 5000), peer("facebook", 2.0, 4, 900), peer("instagram", 1.2, 5, 700)]);
+  assert.deepEqual([b.facebook.er, b.facebook.erFrom, b.facebook.postsPerMonth, b.facebook.postsFrom, b.facebook.followers, b.facebook.peers], [1, "peers", 6, "peers", 2000, 3]);
+  // Instagram chỉ có 1 đối thủ: giữ mốc toàn cầu
+  assert.deepEqual([b.instagram.er, b.instagram.erFrom, b.instagram.followers], [BENCHMARKS.instagram.er, "global", null]);
+  assert.deepEqual(b.tiktok, GLOBAL.tiktok);
+  assert.equal(b.gmaps.erFrom, null);
+});
+
+test("nhóm đối thủ toàn kênh bỏ không: không lấy mốc 0, từng con số xét riêng", () => {
+  const b = resolveBenchmarks([peer("facebook", 0, 0, 1000), peer("facebook", 0, 0, 3000), peer("tiktok", null, 9, 100), peer("tiktok", null, 11, 300)]);
+  assert.deepEqual([b.facebook.er, b.facebook.erFrom, b.facebook.postsFrom, b.facebook.followers], [BENCHMARKS.facebook.er, "global", "global", 2000]);
+  assert.deepEqual([b.tiktok.er, b.tiktok.erFrom, b.tiktok.postsPerMonth, b.tiktok.postsFrom], [BENCHMARKS.tiktok.er, "global", 10, "peers"]);
+});
+
+test("cùng một kênh: điểm thay đổi theo nhóm so sánh và ghi rõ đang so với ai", () => {
+  const m = { followers: 1000, postsPerMonth: 6, engagementRate: 0.3, viewRate: null, avgEngagement: 3, avgViews: null, lastPostDays: 3, postsAnalyzed: 6, rating: null, reviews: null, hasBio: true, linksToSite: true, manual: [] } as Metrics;
+  const strong = resolveBenchmarks([peer("facebook", 1.2, 12, 1), peer("facebook", 1.2, 12, 1)]);
+  assert.equal(engagementScore("facebook", m), 100);
+  assert.equal(engagementScore("facebook", m, strong.facebook), 19);
+  assert.ok(activityScore("facebook", m, strong.facebook)! === activityScore("facebook", m)!);
+  const input = { websiteScore: 80, channels: [{ platform: "facebook" as const, metrics: m, onWebsite: true }], brandSearch: null };
+  const g = scoreBrand(input);
+  const p = scoreBrand(input, strong);
+  assert.ok(p.score! < g.score!);
+  assert.match(g.subs.find((s) => s.id === "engagement")!.note, /mốc toàn cầu/);
+  assert.match(p.subs.find((s) => s.id === "engagement")!.note, /nhóm đối thủ đã chọn/);
+});
+
+test("mô tả nhóm so sánh: đủ, thiếu một phần, chưa có", () => {
+  const mk = (owner: string, platform: "facebook" | "instagram", er: number) => ({ owner, platform, url: `https://x/${owner}/${platform}`, metrics: { followers: 1000, postsPerMonth: 5, engagementRate: er, lastPostDays: 2 } as Metrics, asOf: NOW, failed: null });
+  const peers = [mk("a.vn", "facebook", 0.5), mk("b.vn", "facebook", 0.7), mk("a.vn", "instagram", 1)];
+  const bench = resolveBenchmarks(peers);
+  const mixed = compareGroup([{ platform: "facebook" }, { platform: "instagram" }], peers, bench, "dịch vụ pháp lý", "TP. Hồ Chí Minh");
+  assert.equal(mixed.mode, "mixed");
+  assert.equal(mixed.peerCount, 2);
+  assert.match(mixed.text, /trung vị của 2 đối thủ ngành dịch vụ pháp lý tại TP\. Hồ Chí Minh.*Riêng Instagram/);
+  assert.equal(compareGroup([{ platform: "facebook" }], peers, bench, null, null).mode, "peers");
+  const none = compareGroup([{ platform: "facebook" }], [], GLOBAL, null, null);
+  assert.equal(none.mode, "global");
+  assert.match(none.text, /Chưa có nhóm đối thủ/);
+  assert.equal(peerName("https://www.CongTyLuat.vn/gioi-thieu"), "congtyluat.vn");
+});
+
+test("một đối thủ có hai kênh trên cùng nền tảng chỉ tính là một, lấy kênh đông người theo dõi nhất", () => {
+  const p = (owner: string, er: number, followers: number) => ({ platform: "instagram" as const, owner, metrics: { engagementRate: er, postsPerMonth: 5, followers } });
+  const one = resolveBenchmarks([p("a.vn", 2, 9000), p("a.vn", 4, 100)]);
+  assert.deepEqual([one.instagram.erFrom, one.instagram.peers], ["global", 1]);
+  const two = resolveBenchmarks([p("a.vn", 2, 9000), p("a.vn", 4, 100), p("b.vn", 1, 500)]);
+  assert.deepEqual([two.instagram.er, two.instagram.erFrom, two.instagram.peers, two.instagram.followers], [1.5, "peers", 2, 4750]);
 });
