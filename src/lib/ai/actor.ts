@@ -1,5 +1,5 @@
 // Ai đang yêu cầu việc AI này: người bấm trong app, hay lịch tự động.
-// Gói đăng ký là của một người, nên chỉ việc do chính người đó bấm (hoặc lịch tự động họ đã bật) mới được chạy bằng gói đó.
+// Dùng khi trang Mô hình AI bật "chỉ chủ tài khoản": lúc đó chỉ việc do chủ tài khoản bấm (hoặc lịch tự động) mới chạy bằng gói đăng ký.
 import { AsyncLocalStorage } from "node:async_hooks";
 
 export type Actor = { email: string | null };

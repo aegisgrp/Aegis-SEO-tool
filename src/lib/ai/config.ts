@@ -15,8 +15,13 @@ export type SubConn = "claude-sub" | "gpt-sub";
 export type AiConfig = {
   /** Khóa đã mã hóa, lưu qua trang Mô hình AI. */
   keys: Partial<Record<SecretName, string>>;
-  /** Email của người đã kết nối gói đăng ký: chỉ việc do người này bấm mới chạy bằng gói đó. */
+  /** Email của người đã kết nối gói đăng ký. */
   owner: Partial<Record<SubConn, string>>;
+  /**
+   * Bật: chỉ việc do chủ tài khoản bấm chạy (và lịch tự động) mới dùng gói đăng ký, người khác dùng API key.
+   * Tắt (mặc định): mọi tài khoản đăng nhập app đều dùng gói đăng ký, vì các tài khoản đó đều là của một người.
+   */
+  ownerOnly: boolean;
   defaultRoute: Route | null;
   routes: Record<string, Route>;
   /** Gói đăng ký lỗi hoặc hết hạn mức thì tự chuyển sang API key. */
@@ -24,7 +29,7 @@ export type AiConfig = {
   tests: Partial<Record<ConnId, { ok: boolean; at: string; msg: string }>>;
 };
 
-const EMPTY: AiConfig = { keys: {}, owner: {}, defaultRoute: null, routes: {}, fallback: true, tests: {} };
+const EMPTY: AiConfig = { keys: {}, owner: {}, ownerOnly: false, defaultRoute: null, routes: {}, fallback: true, tests: {} };
 const KEY = "ai";
 
 let cache: { cfg: AiConfig; t: number } | null = null;
@@ -132,9 +137,9 @@ function implicitRoute(st: Record<ConnId, ConnStatus>): Route | null {
   return null;
 }
 
-/** Gói đăng ký chỉ chạy cho chủ tài khoản hoặc lịch tự động. */
+/** Khi bật "chỉ chủ tài khoản": gói đăng ký chỉ chạy cho chủ tài khoản hoặc lịch tự động. */
 export function ownerAllows(cfg: AiConfig, conn: ConnId, actor: Actor): boolean {
-  if (CONNECTIONS[conn].via !== "sub") return true;
+  if (CONNECTIONS[conn].via !== "sub" || !cfg.ownerOnly) return true;
   const owner = cfg.owner[conn as SubConn];
   return !actor.email || !owner || actor.email.toLowerCase() === owner.toLowerCase();
 }
@@ -156,7 +161,7 @@ export function planRoutes(cfg: AiConfig, st: Record<ConnId, ConnStatus>, taskId
   let blocked: string | null = null;
   if (!st[chosen.conn].connected) blocked = `${CONNECTIONS[chosen.conn].label} chưa kết nối.`;
   else if (isSub && task?.apiOnly) blocked = task.apiOnly;
-  else if (isSub && !ownerAllows(cfg, chosen.conn, actor)) blocked = "Việc này đang đặt chạy bằng gói đăng ký của chủ tài khoản, nên chỉ chủ tài khoản bấm chạy được. Nhờ quản trị viên thêm API key ở trang Mô hình AI.";
+  else if (isSub && !ownerAllows(cfg, chosen.conn, actor)) blocked = "Việc này đang đặt chạy bằng gói đăng ký và trang Mô hình AI đang bật \"chỉ chủ tài khoản\", nên chỉ chủ tài khoản bấm chạy được. Nhờ quản trị viên tắt ô đó hoặc thêm API key.";
 
   const attempts: Route[] = blocked ? [] : [chosen];
   // Chỉ chuyển sang API key khi cách đã chọn là gói đăng ký: không dùng được, hoặc chạy lỗi và đã bật tự chuyển

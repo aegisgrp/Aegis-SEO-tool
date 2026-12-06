@@ -90,7 +90,7 @@ export const AI_TASKS: AiTask[] = [
     id: "assistant.chat",
     label: "Trợ lý hướng dẫn trong app",
     where: "Nút Hỏi trợ lý ở mọi trang",
-    apiOnly: "Mọi người dùng app đều hỏi được và câu trả lời phải hiện ra từng chữ, nên việc này luôn chạy bằng API key.",
+    apiOnly: "Câu trả lời phải hiện ra từng chữ ngay khi hỏi. Gói đăng ký chưa làm được việc đó, nên việc này luôn chạy bằng API key.",
   },
 ];
 export const TASK_IDS = AI_TASKS.map((t) => t.id);

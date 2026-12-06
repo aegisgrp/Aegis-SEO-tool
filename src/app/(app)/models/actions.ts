@@ -157,6 +157,7 @@ export async function saveRoutes(fd: FormData) {
     c.defaultRoute = def;
     c.routes = routes;
     c.fallback = fd.get("fallback") === "on";
+    c.ownerOnly = fd.get("ownerOnly") === "on";
   });
   back("ok", "Đã lưu cách chạy cho các tác vụ AI.");
 }

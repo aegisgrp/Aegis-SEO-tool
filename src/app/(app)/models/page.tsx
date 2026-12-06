@@ -57,17 +57,19 @@ function SecretForm({ name, placeholder, button }: { name: string; placeholder: 
   );
 }
 
-function Owner({ s, admin, myEmail }: { s: ConnStatus; admin: boolean; myEmail: string | null }) {
+function Owner({ s, admin, myEmail, ownerOnly }: { s: ConnStatus; admin: boolean; myEmail: string | null; ownerOnly: boolean }) {
   if (!s.connected) return null;
   const mine = s.owner && myEmail && s.owner === myEmail.toLowerCase();
   return (
     <div className="small mt-s">
-      {s.owner ? (
+      {!ownerOnly ? (
+        <>{s.owner ? <>Kết nối bởi <strong>{s.owner}</strong>{mine ? " (bạn)" : ""}. </> : null}Mọi tài khoản đăng nhập app đều dùng được gói này.</>
+      ) : s.owner ? (
         <>Chủ tài khoản: <strong>{s.owner}</strong>{mine ? " (bạn)" : ""}. Chỉ việc do người này bấm chạy và lịch tự động mới dùng gói này.</>
       ) : (
         <span>Chưa ghi nhận chủ tài khoản, nên ai bấm chạy cũng dùng gói này.</span>
       )}
-      {admin && !mine && (
+      {admin && ownerOnly && !mine && (
         <form action={claimOwner} style={{ display: "inline", marginLeft: 8 }}>
           <input type="hidden" name="conn" value={s.id} />
           <SubmitButton className="btn sm">Đây là tài khoản của tôi</SubmitButton>
@@ -119,7 +121,7 @@ export default async function Models({ searchParams }: { searchParams: Promise<{
 
   return (
     <>
-      <PageHead title="Mô hình AI" sub="Kết nối Claude và GPT, rồi chọn model cho từng việc AI trong app. Gói đăng ký dùng cho việc của chủ tài khoản, API key dùng cho phần còn lại." />
+      <PageHead title="Mô hình AI" sub="Kết nối Claude và GPT bằng gói đăng ký hoặc API key, rồi chọn model cho từng việc AI trong app." />
       {q.ok && <div className="notice good mb">{q.ok}</div>}
       {q.err && <div className="notice bad mb">{q.err}</div>}
       {!admin && <div className="notice mb">Chỉ quản trị viên mới thay đổi được trang này.</div>}
@@ -129,7 +131,7 @@ export default async function Models({ searchParams }: { searchParams: Promise<{
         <Card title="Claude (Anthropic)">
           <h4 style={{ margin: "0 0 6px" }}>Gói đăng ký Pro hoặc Max</h4>
           <State s={st["claude-sub"]} cfg={cfg} />
-          <Owner s={st["claude-sub"]} admin={admin} myEmail={user?.email ?? null} />
+          <Owner s={st["claude-sub"]} admin={admin} myEmail={user?.email ?? null} ownerOnly={cfg.ownerOnly} />
           {admin && (
             <>
               <details className="mt-s" open={!st["claude-sub"].connected}>
@@ -172,7 +174,7 @@ export default async function Models({ searchParams }: { searchParams: Promise<{
         <Card title="ChatGPT và GPT (OpenAI)">
           <h4 id="gpt" style={{ margin: "0 0 6px" }}>Gói đăng ký Plus, Pro hoặc Business</h4>
           <State s={st["gpt-sub"]} cfg={cfg} />
-          <Owner s={st["gpt-sub"]} admin={admin} myEmail={user?.email ?? null} />
+          <Owner s={st["gpt-sub"]} admin={admin} myEmail={user?.email ?? null} ownerOnly={cfg.ownerOnly} />
           {admin && !onServer && <p className="small faint mt-s">Máy này dùng luôn đăng nhập Codex sẵn có. Muốn đổi tài khoản thì chạy <code>codex login</code> trong terminal.</p>}
           {admin && onServer && login.status === "waiting" && (
             <div className="notice mt-s">
@@ -263,6 +265,10 @@ export default async function Models({ searchParams }: { searchParams: Promise<{
               <input type="checkbox" name="fallback" id="fb" defaultChecked={cfg.fallback} disabled={!admin} style={{ width: "auto" }} />
               <label htmlFor="fb" style={{ margin: 0, fontWeight: 400 }}>Khi gói đăng ký báo lỗi hoặc hết hạn mức, tự chạy lại bằng API key (có tính tiền)</label>
             </div>
+            <div className="row mt-s" style={{ gap: 8, alignItems: "center" }}>
+              <input type="checkbox" name="ownerOnly" id="oo" defaultChecked={cfg.ownerOnly} disabled={!admin} style={{ width: "auto" }} />
+              <label htmlFor="oo" style={{ margin: 0, fontWeight: 400 }}>Chỉ chủ tài khoản được dùng gói đăng ký, người khác chạy bằng API key (bật khi có người khác cùng dùng app)</label>
+            </div>
             {admin && <div className="mt"><SubmitButton>Lưu</SubmitButton></div>}
           </form>
         )}
@@ -290,7 +296,7 @@ export default async function Models({ searchParams }: { searchParams: Promise<{
         </Card>
         <Card title="Cần biết về gói đăng ký">
           <ul className="small">
-            <li>Gói đăng ký là của một người. App chỉ dùng gói cho việc do chủ tài khoản bấm chạy và cho lịch tự động. Việc người khác bấm thì chạy bằng API key.</li>
+            <li>Gói đăng ký là của một người. {cfg.ownerOnly ? "Đang bật \"chỉ chủ tài khoản\": việc người khác bấm thì chạy bằng API key." : "Hiện mọi tài khoản đăng nhập app đều dùng chung gói, vì các tài khoản đó đều là của bạn. Khi có người khác cùng dùng app, hãy bật ô \"Chỉ chủ tài khoản\" ở bảng trên."}</li>
             <li>App chạy gói đăng ký qua công cụ chính thức của hãng trên máy chủ (Claude Code và Codex). Anthropic và OpenAI không cho app tự gọi thẳng bằng tài khoản gói đăng ký.</li>
             <li>Mỗi lần gọi bằng gói đăng ký chậm hơn API key vài giây đến vài chục giây.</li>
             <li>Điều khoản của hai hãng viết cho việc dùng cá nhân thông thường. Chạy số lượng lớn hoặc để nhiều người dùng chung một gói có thể khiến tài khoản bị giới hạn.</li>

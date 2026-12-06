@@ -6,7 +6,7 @@ import { jsonSchemaOf, parseLoose, strictify, parseJsonText } from "./schema";
 import { planRoutes, type AiConfig, type ConnStatus } from "./config";
 import { seal, unseal, maskSecret } from "../secrets";
 
-const cfg = (over: Partial<AiConfig> = {}): AiConfig => ({ keys: {}, owner: {}, defaultRoute: null, routes: {}, fallback: true, tests: {}, ...over });
+const cfg = (over: Partial<AiConfig> = {}): AiConfig => ({ keys: {}, owner: {}, ownerOnly: false, defaultRoute: null, routes: {}, fallback: true, tests: {}, ...over });
 const st = (on: ConnId[]): Record<ConnId, ConnStatus> =>
   Object.fromEntries((Object.keys(CONNECTIONS) as ConnId[]).map((id) => [id, { id, connected: on.includes(id), source: on.includes(id) ? "app" : null, hint: null, owner: null }])) as Record<ConnId, ConnStatus>;
 const OWNER = { email: "chu@aegis.test" };
@@ -32,8 +32,13 @@ test("chưa chọn gì thì dùng API key Claude như trước đây", () => {
   assert.equal(p.attempts[0].conn, "claude-api");
 });
 
-test("gói đăng ký chỉ chạy cho chủ tài khoản và lịch tự động", () => {
+test("mặc định mọi tài khoản đăng nhập đều dùng được gói đăng ký", () => {
   const c = cfg({ defaultRoute: { conn: "claude-sub", model: "claude-opus-5-5" }, owner: { "claude-sub": "chu@aegis.test" } });
+  for (const who of [OWNER, STAFF, SYSTEM]) assert.equal(planRoutes(c, st(["claude-sub"]), "content.brief", who).attempts[0].conn, "claude-sub");
+});
+
+test("bật chỉ chủ tài khoản: gói đăng ký chỉ chạy cho chủ tài khoản và lịch tự động", () => {
+  const c = cfg({ ownerOnly: true, defaultRoute: { conn: "claude-sub", model: "claude-opus-5-5" }, owner: { "claude-sub": "chu@aegis.test" } });
   const on = st(["claude-sub", "claude-api"]);
   assert.equal(planRoutes(c, on, "content.brief", OWNER).attempts[0].conn, "claude-sub");
   assert.equal(planRoutes(c, on, "content.brief", SYSTEM).attempts[0].conn, "claude-sub");
