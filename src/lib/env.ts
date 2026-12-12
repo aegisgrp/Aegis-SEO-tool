@@ -26,6 +26,13 @@ export const env = {
   googleSaJson: process.env.GOOGLE_SERVICE_ACCOUNT_JSON || "",
   googleSaFile: process.env.GOOGLE_SERVICE_ACCOUNT_FILE || "",
   userAgent: process.env.CRAWLER_USER_AGENT || "SEOWorkbenchBot/0.1 (+internal audit)",
+  /** Khóa của cổng kiểm tra một trang (POST /api/public/check). Đọc lúc gọi để đổi được khi chạy test. */
+  get publicCheckToken() {
+    return process.env.PUBLIC_CHECK_TOKEN || "";
+  },
+  get publicCheckUserAgent() {
+    return process.env.PUBLIC_CHECK_USER_AGENT || "AegisSiteCheck/1.0 (+https://aegisgrp.co)";
+  },
 };
 
 /** Có ít nhất một kết nối AI dùng được. Trang Mô hình AI cập nhật cờ này mỗi lần đọc cấu hình (src/lib/ai/config.ts). */

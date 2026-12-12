@@ -2,8 +2,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, authConfig, readSession } from "@/lib/auth";
 import { accessCached } from "@/lib/users";
 
-// Đường dẫn mở không cần đăng nhập: trang đăng nhập, luồng OAuth, link báo cáo gửi khách
-const PUBLIC = [/^\/login$/, /^\/api\/auth\//, /^\/r\//];
+// Đường dẫn mở không cần đăng nhập: trang đăng nhập, luồng OAuth, link báo cáo gửi khách,
+// cổng công khai cho website (tự kiểm khóa riêng, xem src/lib/public-check/handler.ts)
+const PUBLIC = [/^\/login$/, /^\/api\/auth\//, /^\/r\//, /^\/api\/public\//];
 
 export async function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;

@@ -37,7 +37,8 @@ export type CrawlResult = {
   truncated: boolean;
 };
 
-const SKIP_EXT = /\.(jpg|jpeg|png|gif|webp|svg|ico|pdf|zip|rar|mp4|mp3|avi|mov|doc|docx|xls|xlsx|ppt|pptx|css|js|json|xml|txt|woff2?|ttf|eot)(\?|$)/i;
+/** Đuôi file không phải trang HTML: bỏ qua khi crawl và khi lấy mẫu link. */
+export const SKIP_EXT = /\.(jpg|jpeg|png|gif|webp|svg|ico|pdf|zip|rar|mp4|mp3|avi|mov|doc|docx|xls|xlsx|ppt|pptx|css|js|json|xml|txt|woff2?|ttf|eot)(\?|$)/i;
 
 export type CrawlOptions = {
   domain: string;
