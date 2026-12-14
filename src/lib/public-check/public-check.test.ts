@@ -3,12 +3,16 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import type { AddressInfo } from "node:net";
 import type { FetchResult } from "../connectors/http";
 import { CHECKS } from "../checks/registry";
 import { checkTarget, isBlockedAddress, safeFetch } from "./safe-fetch";
-import { ALL_IDS, runPublicCheck, type PublicCheckResult } from "./run";
+import { ALL_IDS, SCORE_DEFS, runPublicCheck, type PsiRunner, type PublicCheckResult, type RunDeps } from "./run";
+import { computeScores } from "../checks/engine";
+import { GROUPS } from "../checks/types";
+import type { PsiResult } from "../connectors/pagespeed";
+import { execFileSync } from "node:child_process";
 import { handlePublicCheck } from "./handler";
 
 const PUBLIC_IP = async () => [{ address: "93.184.216.34", family: 4 }];
@@ -121,20 +125,21 @@ ${o.robots ? `<meta name="robots" content="${o.robots}">` : ""}
 <link rel="canonical" href="${o.canonical ?? PAGE}">
 <meta property="og:title" content="Giới thiệu"><meta property="og:image" content="https://site.test/og.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[]}</script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-TEST123"></script>
 </head><body><main>
 ${h1.map((h) => `<h1>${h}</h1>`).join("")}<h2>Đội ngũ</h2>
 <p>${WORDS}</p>
 <img src="/a.jpg" ${o.imgAlt === false ? "" : 'alt="Văn phòng"'}>
-<a href="/dich-vu">Dịch vụ</a> <a href="/lien-he">Liên hệ</a> <a href="/tin-tuc/bai-1">Bài viết đầu tiên</a> <a href="/tai-lieu.pdf">Tải hồ sơ</a>
+<a href="/gioi-thieu-cong-ty">Giới thiệu</a> <a href="/dich-vu">Dịch vụ</a> <a href="/lien-he">Liên hệ</a> <a href="/tin-tuc/bai-1">Bài viết đầu tiên</a> <a href="/tai-lieu.pdf">Tải hồ sơ</a>
 </main></body></html>`;
 }
 
-function fakeSite(pageBody: string, pageStatus = 200, extra: Record<string, Partial<FetchResult>> = {}) {
+function fakeSite(pageBody: string, pageStatus = 200, extra: Record<string, Partial<FetchResult>> = {}, pageUrl = PAGE) {
   const routes: Record<string, Partial<FetchResult>> = {
     "https://site.test/robots.txt": { status: 200, body: "User-agent: *\nAllow: /\nSitemap: https://site.test/sitemap.xml\n" },
     "https://site.test/sitemap.xml": { status: 200, body: "<?xml version='1.0'?><urlset></urlset>" },
     "http://site.test/": { status: 200, finalUrl: "https://site.test/", redirects: [{ url: "http://site.test/", status: 301 }] },
-    [PAGE]: { status: pageStatus, body: pageBody, headers: { "content-type": "text/html; charset=utf-8" } },
+    [pageUrl]: { status: pageStatus, body: pageBody, headers: { "content-type": "text/html; charset=utf-8" } },
     "https://site.test/dich-vu": { status: 200 },
     "https://site.test/lien-he": { status: 200 },
     "https://site.test/tin-tuc/bai-1": { status: 200 },
@@ -149,29 +154,37 @@ function fakeSite(pageBody: string, pageStatus = 200, extra: Record<string, Part
   return { fetch, calls };
 }
 
-const run = (body: string, status = 200, extra: Record<string, Partial<FetchResult>> = {}) => {
-  const site = fakeSite(body, status, extra);
-  return runPublicCheck(PAGE, { resolve: PUBLIC_IP, fetch: site.fetch }).then((r) => ({ r, calls: site.calls }));
+// Mặc định tắt PageSpeed (psi: null) để test không gọi Google
+const run = (body: string, status = 200, extra: Record<string, Partial<FetchResult>> = {}, deps: RunDeps = {}, pageUrl = PAGE) => {
+  const site = fakeSite(body, status, extra, pageUrl);
+  return runPublicCheck(pageUrl, { resolve: PUBLIC_IP, fetch: site.fetch, psi: null, ...deps }).then((r) => ({ r, calls: site.calls }));
 };
+const SPEED = ["cwv_lcp", "cwv_cls", "cwv_inp", "perf_score_low"];
 const byId = (r: PublicCheckResult) => new Map(r.checks.map((c) => [c.id, c]));
 const triggered = (r: PublicCheckResult) => r.checks.filter((c) => c.triggered).map((c) => c.id).sort();
 const INDEXABLE = CHECKS.filter((c) => c.scope === "page" && c.applies === "indexable" && ALL_IDS.includes(c.id)).map((c) => c.id);
 
-test("đủ 41 mã, đúng thứ tự, mọi mã đều có trong registry hoặc do cổng tự tính", () => {
-  assert.equal(ALL_IDS.length, 41);
-  assert.equal(new Set(ALL_IDS).size, 41);
+test("đủ 51 mã, đúng thứ tự, mọi mã đều có trong registry hoặc do cổng tự tính", () => {
+  assert.equal(ALL_IDS.length, 51);
+  assert.equal(new Set(ALL_IDS).size, 51);
+  assert.deepEqual(SCORE_DEFS.map((c) => c.id).sort(), [...ALL_IDS].sort());
   const own = ["blocked_by_robots", "canonical_other", "broken_internal_link", "link_to_redirect"];
   for (const id of ALL_IDS) assert.ok(own.includes(id) || CHECKS.some((c) => c.id === id), id);
 });
 
 test("trang tốt: ok, đủ mã, không mã nào có lỗi", async () => {
   const { r, calls } = await run(html());
-  assert.equal(r.version, "public-check-v1");
+  assert.equal(r.version, "public-check-v2");
   assert.equal(r.status, "ok");
   assert.equal(r.reason, null);
   assert.deepEqual(r.checks.map((c) => c.id), ALL_IDS);
   assert.deepEqual(triggered(r), []);
-  assert.ok(r.checks.every((c) => c.ran), `chưa chạy: ${r.checks.filter((c) => !c.ran).map((c) => c.id)}`);
+  // Chưa chạy: 4 mã tốc độ (tắt PageSpeed) và home_noindex (trang không phải trang chủ)
+  assert.deepEqual(r.checks.filter((c) => !c.ran).map((c) => c.id).sort(), [...SPEED, "home_noindex"].sort());
+  assert.equal(r.psi, null);
+  assert.equal(r.score.total, 100);
+  assert.equal(r.score.band, "good");
+  assert.deepEqual(r.score.blockers, []);
   assert.equal(r.page.pageType, "about");
   assert.equal(r.page.title, "Giới thiệu công ty luật Aegis tại Hà Nội");
   assert.deepEqual(r.site, { origin: "https://site.test", https: true, httpRedirectsToHttps: true, robotsFound: true, sitemapFound: true });
@@ -327,7 +340,7 @@ test("route: khóa, thân yêu cầu, địa chỉ nội bộ, giới hạn lư�
   assert.equal(boom.status, 500);
   assert.deepEqual(await boom.json(), { error: "internal" });
 
-  // Lượt thứ ba khi đang có hai lượt chạy
+  // Lượt thứ tư khi đang có ba lượt chạy
   let release!: () => void;
   const gate = new Promise<void>((r) => (release = r));
   const slow = async () => {
@@ -336,13 +349,14 @@ test("route: khóa, thân yêu cầu, địa chỉ nội bộ, giới hạn lư�
   };
   const a = handlePublicCheck(post({ url: "https://a.vn" }, `Bearer ${TOKEN}`), { token: TOKEN, run: slow });
   const b = handlePublicCheck(post({ url: "https://b.vn" }, `Bearer ${TOKEN}`), { token: TOKEN, run: slow });
+  const b2 = handlePublicCheck(post({ url: "https://b2.vn" }, `Bearer ${TOKEN}`), { token: TOKEN, run: slow });
   await new Promise((r) => setTimeout(r, 20));
   const c = await handlePublicCheck(post({ url: "https://c.vn" }, `Bearer ${TOKEN}`), { token: TOKEN, run: slow });
   assert.equal(c.status, 429);
   assert.equal(c.headers.get("retry-after"), "10");
   release();
-  assert.deepEqual([(await a).status, (await b).status], [200, 200]);
-  // Xong hai lượt thì nhận lượt mới
+  assert.deepEqual([(await a).status, (await b).status, (await b2).status], [200, 200, 200]);
+  // Xong các lượt thì nhận lượt mới
   assert.equal((await handlePublicCheck(post({ url: "https://d.vn" }, `Bearer ${TOKEN}`), { token: TOKEN, run: fakeRun })).status, 200);
 });
 
@@ -351,6 +365,7 @@ test("route: khóa, thân yêu cầu, địa chỉ nội bộ, giới hạn lư�
 test("cổng công khai không nạp module database, hàng đợi, chi phí hay AI", () => {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
   const seen = new Set<string>();
+  const dynamic: string[] = [];
   const resolveImport = (from: string, spec: string): string | null => {
     let base: string;
     if (spec.startsWith("@/")) base = path.join(root, "src", spec.slice(2));
@@ -363,12 +378,13 @@ test("cổng công khai không nạp module database, hàng đợi, chi phí hay
     if (seen.has(file)) return;
     seen.add(file);
     const src = readFileSync(file, "utf8");
-    // Bỏ qua `import type` / `export type`: bị xóa khi biên dịch, không nạp module lúc chạy
+    // Chỉ theo import tĩnh. Bỏ qua `import type` / `export type` (bị xóa khi biên dịch).
+    // PageSpeed được nạp động (import()) và chạy với record: false, xem test runPageSpeed bên dưới.
     const specs = [
       ...[...src.matchAll(/\b(import|export)\s+(type\s+)?[^;'"]*?\bfrom\s*["']([^"']+)["']/g)].filter((m) => !m[2]).map((m) => m[3]),
-      ...[...src.matchAll(/\bimport\s*\(\s*["']([^"']+)["']\s*\)/g)].map((m) => m[1]),
       ...[...src.matchAll(/^\s*import\s*["']([^"']+)["']/gm)].map((m) => m[1]),
     ];
+    dynamic.push(...[...src.matchAll(/\bimport\s*\(\s*["']([^"']+)["']\s*\)/g)].map((m) => `${path.basename(file)} -> ${m[1]}`));
     for (const spec of specs) {
       const next = resolveImport(file, spec);
       if (next) walk(next);
@@ -379,4 +395,133 @@ test("cổng công khai không nạp module database, hàng đợi, chi phí hay
   assert.ok(rel.includes("src/lib/public-check/run.ts"));
   const banned = rel.filter((f) => /^src\/lib\/(db|jobs|usage|users|session|settings)\.ts$|^src\/lib\/ai\/|^src\/lib\/connectors\/(dataforseo|pagespeed|scrapecreators|google)\.ts$/.test(f));
   assert.deepEqual(banned, []);
+  // Import động duy nhất trong phần cổng: PageSpeed
+  assert.deepEqual(dynamic, ["run.ts -> ../connectors/pagespeed"]);
+  assert.match(readFileSync(path.join(root, "src/lib/public-check/run.ts"), "utf8"), /runPageSpeed\(url, strategy, undefined, \{ record: false \}\)/);
+});
+
+// ---------- 6. Bản 2: PageSpeed, điểm, home_noindex ----------
+
+const psiRes = (strategy: "mobile" | "desktop", o: Partial<PsiResult> = {}): PsiResult => ({
+  url: "", strategy, perfScore: 90, lcpMs: 1800, inpMs: 120, cls: 0.02, fieldData: false, ...o,
+});
+/** "hang": không bao giờ trả lời; null: Google trả lỗi. */
+function fakePsi(mobile: Partial<PsiResult> | null | "hang", desktop: Partial<PsiResult> | null | "hang" = {}) {
+  const calls: string[] = [];
+  const runner: PsiRunner = async (url, s) => {
+    calls.push(`${s} ${url}`);
+    const o = s === "mobile" ? mobile : desktop;
+    if (o === "hang") return new Promise<never>(() => {});
+    if (o === null) return { ...psiRes(s), perfScore: null, lcpMs: null, inpMs: null, cls: null, error: "Lighthouse returned error: NO_FCP https://site.test/x?key=abc" };
+    return psiRes(s, o);
+  };
+  return { runner, calls };
+}
+
+test("PageSpeed điện thoại LCP 3,1 giây: cwv_lcp có lỗi; perf_score_low xét đúng ngưỡng 50", async () => {
+  const a = fakePsi({ lcpMs: 3100, perfScore: 49 });
+  const { r } = await run(html(), 200, {}, { psi: a.runner });
+  const m = byId(r);
+  assert.deepEqual(a.calls.sort(), [`desktop ${PAGE}`, `mobile ${PAGE}`]);
+  for (const id of SPEED) assert.equal(m.get(id)!.ran, true, id);
+  assert.equal(m.get("cwv_lcp")!.triggered, true);
+  assert.deepEqual(m.get("cwv_lcp")!.details, { lcp_ms: 3100, field: false });
+  assert.equal(m.get("perf_score_low")!.triggered, true);
+  assert.deepEqual(r.psi!.mobile, { perfScore: 49, lcpMs: 3100, inpMs: 120, cls: 0.02, fieldData: false });
+  assert.ok(r.score.groups.find((g) => g.id === "performance")!.score! < 100);
+  assert.ok(r.score.total! < 100);
+
+  const at50 = byId((await run(html(), 200, {}, { psi: fakePsi({ perfScore: 50 }).runner })).r);
+  assert.deepEqual([at50.get("perf_score_low")!.ran, at50.get("perf_score_low")!.triggered], [true, false]);
+});
+
+test("PageSpeed quá giờ hoặc lỗi: lượt đó null, mã tốc độ chưa đo, không lộ lỗi của Google", async () => {
+  const t0 = Date.now();
+  const { r } = await run(html(), 200, {}, { psi: fakePsi("hang", { perfScore: 95 }).runner, psiTimeoutMs: 100 });
+  assert.ok(Date.now() - t0 < 5000);
+  assert.equal(r.status, "ok");
+  assert.equal(r.psi!.mobile, null);
+  assert.equal(r.psi!.desktop!.perfScore, 95);
+  for (const id of SPEED) assert.equal(byId(r).get(id)!.ran, false, id);
+
+  const e = await run(html(), 200, {}, { psi: fakePsi(null).runner });
+  assert.equal(e.r.psi!.mobile, null);
+  assert.ok(!JSON.stringify(e.r).includes("NO_FCP"));
+  for (const id of SPEED) assert.equal(byId(e.r).get(id)!.ran, false, id);
+});
+
+test("kết quả máy tính không ảnh hưởng điểm", async () => {
+  const a = await run(html(), 200, {}, { psi: fakePsi({ lcpMs: 3100 }, { perfScore: 99, lcpMs: 500 }).runner });
+  const b = await run(html(), 200, {}, { psi: fakePsi({ lcpMs: 3100 }, { perfScore: 10, lcpMs: 9000, cls: 0.9 }).runner });
+  assert.notEqual(a.r.psi!.desktop!.perfScore, b.r.psi!.desktop!.perfScore);
+  assert.deepEqual(a.r.score, b.r.score);
+});
+
+test("home_noindex chỉ chạy ở trang chủ; trang chủ noindex là lỗi chặn, điểm tối đa 60", async () => {
+  assert.equal(byId((await run(html())).r).get("home_noindex")!.ran, false);
+  const HOME = "https://site.test/";
+  const extra = { [PAGE]: { status: 200 } };
+  const { r } = await run(html({ robots: "noindex", canonical: HOME }), 200, extra, {}, HOME);
+  const m = byId(r);
+  assert.deepEqual([m.get("home_noindex")!.ran, m.get("home_noindex")!.triggered, m.get("home_noindex")!.blocker], [true, true, true]);
+  assert.ok(r.score.blockers.includes("home_noindex"));
+  assert.ok(r.score.total! <= 60, String(r.score.total));
+  const ok = byId((await run(html({ canonical: HOME }), 200, extra, {}, HOME)).r);
+  assert.deepEqual([ok.get("home_noindex")!.ran, ok.get("home_noindex")!.triggered], [true, false]);
+});
+
+test("điểm bằng đúng computeScores trên 51 mã; mỗi mã có group, severity, blocker, ratio", async () => {
+  const { r } = await run(html({ title: null, imgAlt: false }), 200, { "https://site.test/lien-he": { status: 404 } }, { psi: fakePsi({ lcpMs: 3100 }).runner });
+  assert.equal(r.checks.length, 51);
+  for (const c of r.checks) {
+    assert.ok(c.group in GROUPS, c.id);
+    assert.ok(["error", "warning", "notice"].includes(c.severity), c.id);
+    assert.equal(typeof c.blocker, "boolean", c.id);
+    assert.ok(c.ratio >= 0 && c.ratio <= 1, c.id);
+    if (!c.triggered) assert.equal(c.ratio, 0, c.id);
+  }
+  const results = r.checks.map((c) => ({ id: c.id, ran: c.ran, triggered: c.triggered, ratio: c.ratio, affected: 0, applicable: 0, affectedValue: 0 }));
+  const s = computeScores(results, SCORE_DEFS);
+  assert.equal(r.score.total, s.score);
+  assert.equal(r.score.coverage, s.coverage);
+  assert.deepEqual(r.score.counts, s.counts);
+  assert.deepEqual(r.score.groups.map((g) => g.id), Object.keys(GROUPS));
+  assert.ok(r.score.total! < 100);
+  const m = byId(r);
+  assert.deepEqual([m.get("broken_internal_link")!.triggered, m.get("broken_internal_link")!.group, m.get("broken_internal_link")!.severity], [true, "structure", "error"]);
+  assert.deepEqual([m.get("blocked_by_robots")!.group, m.get("blocked_by_robots")!.severity, m.get("blocked_by_robots")!.blocker], ["crawl", "error", true]);
+  assert.deepEqual([m.get("canonical_other")!.group, m.get("canonical_other")!.severity, m.get("canonical_other")!.blocker], ["crawl", "warning", false]);
+});
+
+test("trang không đọc được: không chấm điểm, không chờ PageSpeed", async () => {
+  const t0 = Date.now();
+  const { r } = await run("<html><body>Không tìm thấy</body></html>", 404, {}, { psi: fakePsi("hang", "hang").runner, psiTimeoutMs: 300 });
+  assert.ok(Date.now() - t0 < 3000);
+  assert.equal(r.status, "unreadable");
+  assert.equal(r.score.total, null);
+  assert.equal(r.score.band, "none");
+  assert.deepEqual(r.psi, { mobile: null, desktop: null });
+});
+
+test("runPageSpeed với record: false không ghi database", () => {
+  // Chạy trong tiến trình riêng, database trỏ vào cổng không có gì: lượt có ghi sẽ lỗi, lượt record: false thì không
+  const file = pathToFileURL(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../connectors/pagespeed.ts")).href;
+  const code = `
+    globalThis.fetch = async () => new Response(JSON.stringify({ lighthouseResult: { categories: { performance: { score: 0.62 } },
+      audits: { "largest-contentful-paint": { numericValue: 3100 }, "cumulative-layout-shift": { numericValue: 0.04 } } } }), { status: 200 });
+    const { runPageSpeed } = await import(${JSON.stringify(file)});
+    const a = await runPageSpeed("https://example.com/", "mobile", undefined, { record: false });
+    const b = await runPageSpeed("https://example.com/", "mobile");
+    console.log(JSON.stringify({ a, recorded: b.error ? "db_error" : "no_error" }));
+    process.exit(0);`;
+  const out = execFileSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", code], {
+    env: { ...process.env, DATABASE_URL: "postgres://x:y@127.0.0.1:1/none", PAGESPEED_API_KEY: "test-key", GOOGLE_SERVICE_ACCOUNT_JSON: "", GOOGLE_SERVICE_ACCOUNT_FILE: "" },
+    encoding: "utf8",
+    timeout: 60_000,
+  });
+  const j = JSON.parse(out.trim().split("\n").pop()!);
+  assert.equal(j.a.error, undefined);
+  assert.equal(j.a.perfScore, 62);
+  assert.equal(j.a.lcpMs, 3100);
+  assert.equal(j.recorded, "db_error");
 });

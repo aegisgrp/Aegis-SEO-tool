@@ -3,7 +3,8 @@
 import { handlePublicCheck } from "@/lib/public-check/handler";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
+// Lượt có PageSpeed mất 20 đến 50 giây; website chờ tối đa 60 giây
+export const maxDuration = 60;
 
 export async function POST(req: Request) {
   return handlePublicCheck(req);

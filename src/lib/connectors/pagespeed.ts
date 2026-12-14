@@ -13,7 +13,13 @@ export type PsiResult = {
   error?: string;
 };
 
-export async function runPageSpeed(url: string, strategy: "mobile" | "desktop" = "mobile", projectId?: number): Promise<PsiResult> {
+/** opts.record = false: không ghi api_usage (cổng công khai không được ghi database). */
+export async function runPageSpeed(
+  url: string,
+  strategy: "mobile" | "desktop" = "mobile",
+  projectId?: number,
+  opts: { record?: boolean } = {},
+): Promise<PsiResult> {
   const qs = new URLSearchParams({ url, strategy, category: "performance" });
   // Ưu tiên API key; không có thì dùng service account Google (đủ quota, khỏi tạo key riêng)
   const headers = env.psiKey ? {} : ((await pageSpeedAuthHeaders()) ?? {});
@@ -21,7 +27,7 @@ export async function runPageSpeed(url: string, strategy: "mobile" | "desktop" =
   try {
     const res = await fetch(`https://www.googleapis.com/pagespeedonline/v5/runPagespeed?${qs}`, { headers, signal: AbortSignal.timeout(90000) });
     const j: any = await res.json();
-    await recordUsage(projectId, "pagespeed", "runPagespeed", 0);
+    if (opts.record !== false) await recordUsage(projectId, "pagespeed", "runPagespeed", 0);
     if (!res.ok) return { url, strategy, perfScore: null, lcpMs: null, inpMs: null, cls: null, fieldData: false, error: j?.error?.message ?? `HTTP ${res.status}` };
     const field = j.loadingExperience?.metrics;
     const audits = j.lighthouseResult?.audits ?? {};

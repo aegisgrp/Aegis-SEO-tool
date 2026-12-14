@@ -5,7 +5,8 @@ import { env } from "../env";
 import { PublicCheckError, runPublicCheck, type PublicCheckResult } from "./run";
 
 const MAX_BODY = 4096;
-const MAX_RUNNING = 2;
+// Lượt có PageSpeed phần lớn là chờ Google (20 đến 50 giây), ít tốn CPU của VPS
+const MAX_RUNNING = 3;
 let running = 0;
 
 export type HandlerDeps = {
