@@ -37,7 +37,12 @@ export const keywordsExpand: Handler = async (job, ctx) => {
   // Chưa có từ gốc nhập tay: dùng từ khóa gốc của từng dịch vụ (lập ở bước Lọc theo dịch vụ)
   if (!seeds.length) {
     const services = await loadServices(pid);
-    seeds = [...new Set((services?.items ?? []).flatMap((s) => s.seeds))].slice(0, 20);
+    // Lấy lần lượt từ gốc thứ nhất của mọi dịch vụ, rồi từ thứ hai..., để dịch vụ nào cũng được mở rộng
+    const items = services?.items ?? [];
+    const depth = Math.max(0, ...items.map((s) => s.seeds.length));
+    const ordered: string[] = [];
+    for (let d = 0; d < depth; d++) for (const s of items) if (s.seeds[d]) ordered.push(s.seeds[d]);
+    seeds = [...new Set(ordered)].slice(0, 20);
   }
   const rows: KeywordInput[] = [];
   for (const [i, s] of seeds.entries()) {
