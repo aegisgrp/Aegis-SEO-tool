@@ -4,6 +4,7 @@ import { sql } from "@/lib/db";
 import { enqueue, hasActiveJob, type JobType } from "@/lib/jobs";
 import { upsertKeywords, parseKeywordCsv } from "@/lib/keywords/store";
 import { detectLandings, syncClusterTasks } from "@/lib/keywords/cluster";
+import { loadServices, parseServicesText, type Services } from "@/lib/keywords/qualify";
 
 const path = (id: number) => `/p/${id}/keywords`;
 
@@ -54,7 +55,7 @@ export async function approveCluster(fd: FormData) {
 export async function startJob(fd: FormData) {
   const pid = Number(fd.get("projectId"));
   const type = String(fd.get("type")) as JobType;
-  const allowed: JobType[] = ["keywords.expand", "keywords.metrics", "keywords.cluster", "keywords.gsc_import"];
+  const allowed: JobType[] = ["keywords.expand", "keywords.metrics", "keywords.cluster", "keywords.gsc_import", "keywords.qualify"];
   if (!allowed.includes(type)) return;
   if (!(await hasActiveJob(type, pid))) {
     const payload: Record<string, unknown> = {};
@@ -86,5 +87,24 @@ export async function detectLandingAction(fd: FormData) {
   const pid = Number(fd.get("projectId"));
   await detectLandings(pid);
   await syncClusterTasks(pid);
+  revalidatePath(path(pid));
+}
+
+/** Sửa tay danh sách dịch vụ của khách. Giữ từ khóa gốc AI đã lập cho dịch vụ trùng tên. */
+export async function saveServices(fd: FormData) {
+  const pid = Number(fd.get("projectId"));
+  const items = parseServicesText(String(fd.get("services") ?? ""));
+  const old = await loadServices(pid);
+  const seedsOf = new Map((old?.items ?? []).map((s) => [s.name, s.seeds]));
+  const services: Services | null = items.length
+    ? {
+        business: old?.business ?? "",
+        items: items.map((s) => ({ ...s, url: s.url ?? old?.items.find((o) => o.name === s.name)?.url ?? null, seeds: seedsOf.get(s.name) ?? [s.name.toLowerCase()] })),
+        source: "manual",
+        at: new Date().toISOString(),
+      }
+    : null;
+  await sql`update projects set services = ${services ? sql.json(services as any) : null} where id = ${pid}`;
+  if (services && fd.get("requalify") && !(await hasActiveJob("keywords.qualify", pid))) await enqueue("keywords.qualify", pid, { all: true });
   revalidatePath(path(pid));
 }

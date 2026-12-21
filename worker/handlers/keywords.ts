@@ -1,4 +1,5 @@
 import { sql } from "@/lib/db";
+import { enqueue, hasActiveJob } from "@/lib/jobs";
 import { features } from "@/lib/env";
 import {
   keywordSuggestions, relatedKeywords, rankedKeywords, searchVolume, keywordDifficulty, searchIntent, serpBatch,
@@ -8,6 +9,7 @@ import { gscQuery } from "@/lib/connectors/google";
 import { upsertKeywords, refreshScores, type KeywordInput } from "@/lib/keywords/store";
 import { clusterBySerp, clusterLexical, saveClusters, detectLandings, syncClusterTasks, latestSerpUrls, type KwForCluster } from "@/lib/keywords/cluster";
 import { domainRoot, normKeyword } from "@/lib/keywords/text";
+import { loadServices, qualifyKeywords, USAGE_LABEL } from "@/lib/keywords/qualify";
 import type { Handler } from "../types";
 
 async function loadProject(id: number) {
@@ -31,6 +33,11 @@ export const keywordsExpand: Handler = async (job, ctx) => {
   let seeds: string[] = job.payload.seeds ?? [];
   if (!seeds.length) {
     seeds = (await sql`select keyword from keywords where project_id = ${pid} and source in ('manual','csv') and status <> 'rejected' order by priority_score desc nulls last limit 20`).map((r) => r.keyword);
+  }
+  // Chưa có từ gốc nhập tay: dùng từ khóa gốc của từng dịch vụ (lập ở bước Lọc theo dịch vụ)
+  if (!seeds.length) {
+    const services = await loadServices(pid);
+    seeds = [...new Set((services?.items ?? []).flatMap((s) => s.seeds))].slice(0, 20);
   }
   const rows: KeywordInput[] = [];
   for (const [i, s] of seeds.entries()) {
@@ -163,4 +170,17 @@ export const keywordsGscImport: Handler = async (job, ctx) => {
   const min = Number(job.payload.minImpressions ?? 20);
   const added = await upsertKeywords(pid, rows.filter((r) => r.impressions >= min).map((r) => ({ keyword: r.keys[0], source: "gsc" })), 2000);
   await ctx.progress(`Xong: ${rows.length} truy vấn, thêm ${added} từ khóa mới (từ ${min} lượt hiển thị)`);
+};
+
+/** Lọc theo dịch vụ: AI chấm từng từ khóa, bỏ từ không liên quan, duyệt từ đúng dịch vụ có ý định thuê. */
+export const keywordsQualify: Handler = async (job, ctx) => {
+  const pid = job.project_id!;
+  const r = await qualifyKeywords(pid, { all: Boolean(job.payload.all), onProgress: (m) => ctx.progress(m) });
+  if (!r.checked) return ctx.progress("Không có từ khóa mới cần chấm");
+  // Từ bị bỏ không còn được tính vào cụm: gom lại để danh sách cụm gọn hơn (SERP đã lấy được dùng lại, gần như không tốn thêm)
+  if (r.rejected > 0 && (await sql`select 1 from clusters where project_id = ${pid} limit 1`).length && !(await hasActiveJob("keywords.cluster", pid))) {
+    await enqueue("keywords.cluster", pid);
+  }
+  const parts = (Object.keys(r.byUsage) as (keyof typeof r.byUsage)[]).filter((u) => r.byUsage[u]).map((u) => `${USAGE_LABEL[u]} ${r.byUsage[u]}`);
+  await ctx.progress(`Xong: chấm ${r.checked} từ, tự duyệt ${r.approved}, bỏ ${r.rejected}. ${parts.join(", ")}`);
 };

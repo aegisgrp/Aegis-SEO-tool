@@ -7,6 +7,7 @@ const LABEL: Record<string, string> = {
   "keywords.expand": "Mở rộng từ khóa",
   "keywords.metrics": "Lấy số liệu từ khóa",
   "keywords.cluster": "Gom cụm từ khóa",
+  "keywords.qualify": "Lọc theo dịch vụ",
   "keywords.gsc_import": "Nhập truy vấn Search Console",
   "rank.check": "Đo thứ hạng",
   "google.sync": "Đồng bộ Search Console, GA4",

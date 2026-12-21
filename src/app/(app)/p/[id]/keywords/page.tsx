@@ -7,16 +7,20 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { JobList } from "@/components/JobList";
 import { STAGE_LABEL, INTENT_LABEL, PAGE_TYPE_LABEL, type Stage, type Intent, type PageType } from "@/lib/keywords/classify";
 import { addKeywords, importCsv, bulkKeywords, startJob, updateCluster, detectLandingAction, approveCluster } from "./actions";
+import { ServicesCard, PlanView } from "./plan";
+import { loadServices, BUYER_LABEL, USAGE_LABEL, FIT_LABEL, type Buyer, type Usage, type Fit } from "@/lib/keywords/qualify";
 
 const SOURCE_LABEL: Record<string, string> = { manual: "Nhập tay", csv: "CSV", gsc: "Search Console / site", competitor: "Đối thủ", related: "Gợi ý liên quan", trend: "Trend" };
 
-type SP = { tab?: string; status?: string; cluster?: string; intent?: string; stage?: string; source?: string; q?: string };
+type SP = { tab?: string; status?: string; cluster?: string; intent?: string; stage?: string; source?: string; q?: string; usage?: string; buyer?: string; service?: string };
 
 export default async function KeywordsPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<SP> }) {
   const { id } = await params;
   const sp = await searchParams;
   const p = await getProject(id);
-  const tab = sp.tab === "clusters" ? "clusters" : sp.tab === "add" ? "add" : "list";
+  const tab = sp.tab === "clusters" ? "clusters" : sp.tab === "add" ? "add" : sp.tab === "plan" ? "plan" : "list";
+  const services = await loadServices(p.id);
+  const ai = features.ai;
   const [stats] = await sql`
     select count(*)::int as total,
       count(*) filter (where status = 'approved')::int as approved,
@@ -36,6 +40,7 @@ export default async function KeywordsPage({ params, searchParams }: { params: P
         sub={`${p.domain} · đo tại ${p.country}, ${p.language_code}, ${p.device}`}
         actions={
           <>
+            <JobButton pid={p.id} type="keywords.qualify" label="Lọc theo dịch vụ" disabled={!ai} why="Cần kết nối AI ở trang Mô hình AI" />
             <JobButton pid={p.id} type="keywords.expand" label="Mở rộng từ khóa" disabled={!dfs} />
             <JobButton pid={p.id} type="keywords.metrics" label="Lấy số liệu" disabled={!dfs} />
             <JobButton pid={p.id} type="keywords.cluster" label={dfs ? "Gom cụm theo SERP" : "Gom cụm (theo từ ngữ)"} primary />
@@ -56,30 +61,33 @@ export default async function KeywordsPage({ params, searchParams }: { params: P
         <Stat label="Volume bộ đã duyệt" value={fmtNum(stats.approved_volume)} hint={stats.no_volume ? `${fmtNum(stats.no_volume)} từ chưa có số liệu` : "lượt tìm mỗi tháng"} />
       </div>
 
+      <ServicesCard pid={p.id} services={services} ai={ai} />
       <div className="tabs">
         <Link href={base} className={tab === "list" ? "active" : ""}>Danh sách</Link>
         <Link href={`${base}?tab=clusters`} className={tab === "clusters" ? "active" : ""}>Cụm và trang đích</Link>
+        <Link href={`${base}?tab=plan`} className={tab === "plan" ? "active" : ""}>Kế hoạch</Link>
         <Link href={`${base}?tab=add`} className={tab === "add" ? "active" : ""}>Thêm từ khóa</Link>
       </div>
 
-      {tab === "list" && <KeywordList pid={p.id} sp={sp} />}
+      {tab === "list" && <KeywordList pid={p.id} sp={sp} services={(services?.items ?? []).map((s) => s.name)} />}
+      {tab === "plan" && <PlanView pid={p.id} services={services} />}
       {tab === "clusters" && <ClusterView pid={p.id} />}
       {tab === "add" && <AddPanel pid={p.id} dfs={dfs} google={features.google && Boolean(p.gsc_property)} />}
 
       <Card title="Job gần đây" className="mt">
-        <JobList projectId={p.id} types={["keywords.expand", "keywords.metrics", "keywords.cluster", "keywords.gsc_import"]} />
+        <JobList projectId={p.id} types={["keywords.qualify", "keywords.expand", "keywords.metrics", "keywords.cluster", "keywords.gsc_import"]} />
       </Card>
     </>
   );
 }
 
-function JobButton({ pid, type, label, disabled, primary }: { pid: number; type: string; label: string; disabled?: boolean; primary?: boolean }) {
+function JobButton({ pid, type, label, disabled, primary, why }: { pid: number; type: string; label: string; disabled?: boolean; primary?: boolean; why?: string }) {
   return (
     <form action={startJob} className="inline-form">
       <input type="hidden" name="projectId" value={pid} />
       <input type="hidden" name="type" value={type} />
       {disabled ? (
-        <button className="btn" disabled title="Cần cấu hình DataForSEO">{label}</button>
+        <button className="btn" disabled title={why ?? "Cần cấu hình DataForSEO"}>{label}</button>
       ) : (
         <SubmitButton className={primary ? "btn primary" : "btn"}>{label}</SubmitButton>
       )}
@@ -87,7 +95,7 @@ function JobButton({ pid, type, label, disabled, primary }: { pid: number; type:
   );
 }
 
-async function KeywordList({ pid, sp }: { pid: number; sp: SP }) {
+async function KeywordList({ pid, sp, services }: { pid: number; sp: SP; services: string[] }) {
   const status = sp.status ?? "";
   const clusterId = sp.cluster ? Number(sp.cluster) : null;
   const q = (sp.q ?? "").trim().toLowerCase();
@@ -99,6 +107,9 @@ async function KeywordList({ pid, sp }: { pid: number; sp: SP }) {
       ${sp.intent ? sql`and k.intent = ${sp.intent}` : sql``}
       ${sp.stage ? sql`and k.stage = ${sp.stage}` : sql``}
       ${sp.source ? sql`and k.source = ${sp.source}` : sql``}
+      ${sp.usage ? (sp.usage === "none" ? sql`and k.usage is null` : sql`and k.usage = ${sp.usage}`) : sql``}
+      ${sp.buyer ? sql`and k.buyer = ${sp.buyer}` : sql``}
+      ${sp.service ? sql`and k.service = ${sp.service}` : sql``}
       ${q ? sql`and k.keyword like ${"%" + q + "%"}` : sql``}
     order by k.priority_score desc nulls last, k.volume desc nulls last, k.keyword
     limit 500`;
@@ -131,6 +142,21 @@ async function KeywordList({ pid, sp }: { pid: number; sp: SP }) {
           <option value="">Mọi nguồn</option>
           {Object.entries(SOURCE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
+        <select name="usage" defaultValue={sp.usage ?? ""} style={{ maxWidth: 160 }}>
+          <option value="">Mọi cách dùng</option>
+          {Object.entries(USAGE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          <option value="none">Chưa chấm</option>
+        </select>
+        <select name="buyer" defaultValue={sp.buyer ?? ""} style={{ maxWidth: 170 }}>
+          <option value="">Mọi nhu cầu</option>
+          {Object.entries(BUYER_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+        {services.length > 0 && (
+          <select name="service" defaultValue={sp.service ?? ""} style={{ maxWidth: 200 }}>
+            <option value="">Mọi dịch vụ</option>
+            {services.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+        )}
         <button className="btn">Lọc</button>
       </form>
 
@@ -154,6 +180,7 @@ async function KeywordList({ pid, sp }: { pid: number; sp: SP }) {
               <thead>
                 <tr>
                   <th></th><th>Từ khóa</th><th className="num">Volume</th><th className="num">Độ khó</th><th className="num">CPC</th>
+                  <th>Dịch vụ</th><th>Nhu cầu</th><th>Dùng cho</th>
                   <th>Intent</th><th>Giai đoạn</th><th>Cụm</th><th>Nguồn</th><th className="num">Ưu tiên</th><th>Trạng thái</th>
                 </tr>
               </thead>
@@ -168,6 +195,9 @@ async function KeywordList({ pid, sp }: { pid: number; sp: SP }) {
                     <td className="num">{fmtNum(k.volume)}</td>
                     <td className="num">{k.difficulty == null ? "–" : fmtNum(k.difficulty)}</td>
                     <td className="num">{k.cpc == null ? "–" : num(k.cpc).toFixed(2)}</td>
+                    <td className="small">{k.service ?? (k.fit ? <span className="faint">{FIT_LABEL[k.fit as Fit]}</span> : "–")}</td>
+                    <td className="small" title={k.qualify_note ?? ""}>{BUYER_LABEL[k.buyer as Buyer] ?? "–"}</td>
+                    <td className="small">{USAGE_LABEL[k.usage as Usage] ?? "–"}</td>
                     <td className="small">{INTENT_LABEL[k.intent as Intent] ?? "–"}</td>
                     <td className="small">{STAGE_LABEL[k.stage as Stage] ?? "–"}</td>
                     <td className="small">{k.cluster_name ? <Link href={`?tab=list&cluster=${k.cluster_id}`}>{k.cluster_name}</Link> : "–"}</td>

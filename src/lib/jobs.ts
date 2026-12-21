@@ -6,6 +6,7 @@ export type JobType =
   | "keywords.expand"
   | "keywords.metrics"
   | "keywords.cluster"
+  | "keywords.qualify"
   | "keywords.gsc_import"
   | "rank.check"
   | "google.sync"

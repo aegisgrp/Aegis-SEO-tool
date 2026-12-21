@@ -80,6 +80,10 @@ Sau khi quét, các đề xuất về mạng xã hội và thương hiệu tự 
 - Thêm từ khóa bằng: "Nhập tay", "Nhập CSV", "Mở rộng từ khóa gốc" (cần DataForSEO), "Nhập từ Search Console" (cần Search Console).
 - Tool lấy lượt tìm, độ khó, gom thành cụm chủ đề. Từ khóa mới ở trạng thái "Ứng viên"; lead duyệt (có nút "Duyệt cả cụm") thì mới được đo thứ hạng.
 - Từ khóa đánh dấu ưu tiên được đo thứ hạng hằng ngày. "Dò lại trang đích" để tool tìm trang của website ứng với từng từ khóa.
+- Nút "Lọc theo dịch vụ" (cần kết nối AI): lần đầu tool đọc website để lập khung "Dịch vụ của khách" (sửa được ở "Sửa danh sách dịch vụ"). Sau đó AI chấm từng từ khóa: đúng dịch vụ hay không, nhu cầu ("Muốn thuê", "So sánh, hỏi giá", "Tìm hiểu thủ tục", "Thông tin chung"), và dùng cho "Google Ads", "Trang dịch vụ", "Bài blog" hay "Không dùng". Từ không liên quan tự bị bỏ; từ đúng dịch vụ mà người tìm muốn thuê hoặc hỏi giá được tự duyệt (tối đa 60 từ đã duyệt mỗi project, vì mỗi từ đã duyệt được đo thứ hạng hằng tuần). Từ người dùng đã tự duyệt hoặc tự bỏ thì giữ nguyên. Lọc xong tool tự gom cụm lại.
+- Khi chưa nhập từ khóa gốc, "Mở rộng từ khóa" dùng từ khóa gốc theo từng dịch vụ trong khung "Dịch vụ của khách".
+- Tab "Kế hoạch": (1) từ khóa Google Ads theo từng dịch vụ, kèm từ khóa phủ định và nút "Tải CSV cho Google Ads Editor"; (2) từ khóa mỗi trang dịch vụ cần nhắm, dịch vụ nào chưa có trang; (3) chủ đề blog theo từng dịch vụ.
+- Quy trình gợi ý cho một khách mới: Quét website → "Lọc theo dịch vụ" (lập danh sách dịch vụ) → "Mở rộng từ khóa" → "Lấy số liệu" → "Lọc theo dịch vụ" lần nữa (chấm từ mới) → "Gom cụm theo SERP" → Backlink: "Cập nhật backlink" → Đề xuất và lộ trình: "Tìm cơ hội" → Website: "Quét lại" → xem tab "Kế hoạch" và "Đề xuất và lộ trình".
 
 ## Thứ hạng và KPI (/p/ID/rank)
 - "Đo ngay" để đo thứ hạng (cần DataForSEO). "Đồng bộ Search Console, GA4" để lấy số liệu Google mới nhất.

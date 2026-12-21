@@ -2,7 +2,7 @@ import type { Handler } from "../types";
 import type { JobType } from "@/lib/jobs";
 import { assignPhases } from "@/lib/roadmap";
 import { auditRun } from "./audit";
-import { keywordsExpand, keywordsMetrics, keywordsCluster, keywordsGscImport } from "./keywords";
+import { keywordsExpand, keywordsMetrics, keywordsCluster, keywordsQualify, keywordsGscImport } from "./keywords";
 import { rankCheck } from "./rank";
 import { googleSync } from "./google";
 import { trendsScan } from "./trends";
@@ -20,6 +20,7 @@ export const handlers: Record<JobType, Handler> = {
   "keywords.expand": keywordsExpand,
   "keywords.metrics": keywordsMetrics,
   "keywords.cluster": keywordsCluster,
+  "keywords.qualify": keywordsQualify,
   "keywords.gsc_import": keywordsGscImport,
   "rank.check": rankCheck,
   "google.sync": googleSync,
