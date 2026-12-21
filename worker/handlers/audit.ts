@@ -86,7 +86,10 @@ export const auditRun: Handler = async (job, ctx) => {
 
     const [bl] = await sql`select summary from backlink_snapshots where project_id = ${projectId} order by fetched_at desc limit 1`;
     if (bl) available.add("backlinks");
-    const clusters = await sql`select name, landing_exists from clusters where project_id = ${projectId}`;
+    // Chỉ chấm cụm có từ đã duyệt (giống việc trong lộ trình); cụm toàn từ ứng viên chưa phải mục tiêu của site
+    const clusters = await sql`
+      select c.name, c.landing_exists from clusters c where c.project_id = ${projectId}
+        and exists (select 1 from keywords k where k.cluster_id = c.id and k.status = 'approved')`;
     if (clusters.length) available.add("keywords");
     const [pl] = await sql`select count(*)::int as total, count(*) filter (where status in ('missing','nofollow'))::int as missing from placed_links where project_id = ${projectId}`;
     const pri = await sql`

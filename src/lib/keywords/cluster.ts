@@ -68,6 +68,8 @@ function mode<T>(xs: (T | null)[]): T | null {
 
 /** Ghi kết quả gom cụm vào DB: dùng lại cụm cũ khi phần lớn từ khóa trùng, giữ trang đích nhập tay. */
 export async function saveClusters(projectId: number, groups: KwForCluster[][]) {
+  // Từ đã bị loại không thuộc cụm nào nữa, để cụm chỉ còn từ bị loại được xóa ở cuối
+  await sql`update keywords set cluster_id = null where project_id = ${projectId} and status = 'rejected' and cluster_id is not null`;
   const existing = await sql`select id, name from clusters where project_id = ${projectId}`;
   const current = await sql`select id, cluster_id from keywords where project_id = ${projectId} and cluster_id is not null`;
   const clusterOf = new Map(current.map((r) => [r.id as number, r.cluster_id as number]));
