@@ -17,14 +17,19 @@ export async function scheduleDue() {
     }
     // Đo thứ hạng
     if (features.dataforseo && p.rank_schedule !== "off") {
-      const [kw] = await sql`select count(*)::int as n from keywords where project_id = ${p.id} and status = 'approved'`;
-      const [last] = await sql`select max(checked_at) as t from rank_checks where project_id = ${p.id}`;
-      const weekly = !last.t || Date.now() - new Date(last.t).getTime() > 7 * 86400000;
-      const [lastPri] = await sql`select max(rc.checked_at) as t from rank_checks rc join keywords k on k.id = rc.keyword_id where rc.project_id = ${p.id} and k.is_priority`;
-      const daily = p.rank_schedule === "daily" || (!lastPri.t || Date.now() - new Date(lastPri.t).getTime() > 86400000);
+      const [kw] = await sql`select count(*)::int as n, count(*) filter (where is_priority)::int as pri from keywords where project_id = ${p.id} and status = 'approved'`;
+      // Mốc lấy theo job đã kết thúc (kể cả lượt lỗi hoặc không ghi được thứ hạng nào, để không xếp lại mỗi phút), tách đo toàn bộ và nhóm ưu tiên
+      const [last] = await sql`
+        select max(finished_at) filter (where coalesce(payload->>'scope', 'all') <> 'priority') as full,
+               max(finished_at) filter (where payload->>'scope' = 'priority') as pri
+        from jobs where project_id = ${p.id} and type = 'rank.check' and status in ('done', 'failed')`;
+      const ago = (t: Date | null) => (t ? Date.now() - new Date(t).getTime() : Infinity);
+      // "daily" = đo toàn bộ mỗi ngày; "weekly" = toàn bộ mỗi tuần, nhóm ưu tiên mỗi ngày
+      const fullDue = ago(last.full) > (p.rank_schedule === "daily" ? 1 : 7) * 86400000;
+      const priDue = p.rank_schedule === "weekly" && kw.pri > 0 && ago(last.pri) > 86400000 && ago(last.full) > 86400000;
       if (kw.n > 0 && !(await hasActiveJob("rank.check", p.id))) {
-        if (weekly) await enqueue("rank.check", p.id, { scope: "all" });
-        else if (daily && p.rank_schedule !== "off") await enqueue("rank.check", p.id, { scope: "priority" });
+        if (fullDue) await enqueue("rank.check", p.id, { scope: "all" });
+        else if (priDue) await enqueue("rank.check", p.id, { scope: "priority" });
       }
     }
     // Đồng bộ Search Console và GA4 mỗi ngày
