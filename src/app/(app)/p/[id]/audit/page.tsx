@@ -67,6 +67,7 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
           {s.js_shell && !run.rendered && <div className="notice warn">Site có vẻ dựng bằng JavaScript nhưng lần quét này chưa render. Cài Playwright và đặt Render JavaScript = Tự phát hiện để kết quả đầy đủ.</div>}
           {s.truncated && <div className="notice">Đã chạm giới hạn {run.pages_crawled} trang, còn trang chưa quét. Tăng "Số trang crawl tối đa" trong Cài đặt nếu cần.</div>}
           {s.psi_errors?.length > 0 && <div className="notice warn">PageSpeed Insights không chạy: {s.psi_errors[0]}. Kiểm tra kết nối Google hoặc PAGESPEED_API_KEY ở trang Kết nối dữ liệu.</div>}
+          {s.title_serp?.notes?.length > 0 && <div className="notice warn">So title với kết quả tìm kiếm chưa đầy đủ ({s.title_serp.checked} trang đã so): {s.title_serp.notes[0]}</div>}
 
           <div className="grid grid-4">
             <div className="card stat">
@@ -138,7 +139,7 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
             {notRun.length > 0 && (
               <details className="mt small">
                 <summary className="muted">{notRun.length} check chưa chạy vì thiếu nguồn dữ liệu</summary>
-                <ul>{notRun.map((c) => <li key={c.id}>{c.title} <span className="faint">(cần {({ gsc: "Search Console", psi: "PageSpeed", ga4: "GA4", backlinks: "dữ liệu backlink", keywords: "bộ từ khóa đã gom cụm" } as const)[c.needs!]})</span></li>)}</ul>
+                <ul>{notRun.map((c) => <li key={c.id}>{c.title} <span className="faint">(cần {({ gsc: "Search Console", psi: "PageSpeed", ga4: "GA4", backlinks: "dữ liệu backlink", keywords: "bộ từ khóa đã gom cụm", serp: "DataForSEO, kèm AI hoặc từ khóa đã duyệt có trang đích" } as const)[c.needs!]})</span></li>)}</ul>
               </details>
             )}
           </Card>

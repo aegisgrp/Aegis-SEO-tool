@@ -373,6 +373,7 @@ export async function runPublicCheck(rawUrl: unknown, deps: RunDeps = {}): Promi
     clusters: [],
     placedLinks: { total: 0, missing: 0 },
     priorityUrls: new Set(),
+    titleSerp: new Map(),
     available: new Set(),
   };
   if (ctx.psi.some((r) => r.perfScore != null || r.lcpMs != null)) ctx.available.add("psi");

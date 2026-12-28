@@ -54,6 +54,7 @@ export async function checkSingleUrl(url: string) {
     clusters: [],
     placedLinks: { total: 0, missing: 0 },
     priorityUrls: new Set(),
+    titleSerp: new Map(),
     available: new Set(),
   };
   const pageChecks = CHECKS.filter((c) => c.scope === "page" && c.id !== "orphan_page");

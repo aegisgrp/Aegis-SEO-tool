@@ -15,7 +15,7 @@ export const SAMPLE: ProposalData = {
       { id: "performance", label: "Hiệu suất và trải nghiệm", score: 48, partial: true },
       { id: "authority", label: "Uy tín", score: null, partial: false },
     ],
-    counts: { error: 2, warning: 5, notice: 3 }, checksRun: 58, checksTotal: 67, available: ["psi", "gsc"],
+    counts: { error: 2, warning: 5, notice: 3 }, checksRun: 58, checksTotal: 68, available: ["psi", "gsc"],
   },
   recs: [
     { id: 1, title: "Title quá dài (14 trang)", pillar: "technical", kind: "fix", phase: "30", impact: 34, effort: "S", owner: "content", severity: "warning", why: "Google cắt bớt tiêu đề dài nên người tìm không đọc được ý chính. Tỷ lệ nhấp vì thế giảm.", steps: ["Mở trang trong WordPress, kéo xuống khung Yoast SEO.", "Viết lại tiêu đề còn 50 đến 60 ký tự, đặt từ khóa chính ở đầu.", "Bấm Cập nhật rồi xem lại trên tab trình duyệt."], verify: "Title mới dài khoảng 50 đến 60 ký tự, không bị cắt khi tìm trên Google.", evidence: [{ label: "Số trang gặp lỗi", value: "14/62 trang đã quét" }], examples: [{ url: "https://luatmau.example/dich-vu/tranh-chấp", note: "dài 82 ký tự" }], estGain: 120 },

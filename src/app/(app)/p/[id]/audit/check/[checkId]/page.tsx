@@ -10,6 +10,15 @@ import { PageHead, Card, Badge, SeverityBadge, Empty, shortUrl, fmtNum } from "@
 import { SubmitButton } from "@/components/SubmitButton";
 import { explainCheck } from "../../actions";
 
+const DETAIL_LABEL: Record<string, string> = {
+  query: "Người dùng tìm",
+  query_source: "Nguồn truy vấn",
+  site_rank: "Vị trí của website",
+  title_missing: "Title thiếu cụm",
+  top_common: "Cụm nhiều title đứng đầu dùng",
+  top_titles: "Title đang đứng đầu",
+};
+
 function Details({ d }: { d: Record<string, unknown> }) {
   const entries = Object.entries(d ?? {}).filter(([, v]) => v !== null && v !== undefined && !(Array.isArray(v) && v.length === 0));
   if (!entries.length) return <span className="faint">–</span>;
@@ -17,7 +26,10 @@ function Details({ d }: { d: Record<string, unknown> }) {
     <span className="small">
       {entries.map(([k, v]) => (
         <div key={k}>
-          <span className="faint">{k}:</span> {Array.isArray(v) ? v.map((x) => (typeof x === "object" ? JSON.stringify(x) : String(x))).join(", ") : typeof v === "object" ? JSON.stringify(v) : String(v)}
+          <span className="faint">{DETAIL_LABEL[k] ?? k}:</span>{" "}
+          {k === "top_titles" && Array.isArray(v)
+            ? v.map((x, i) => <div key={i}>{String(x)}</div>)
+            : Array.isArray(v) ? v.map((x) => (typeof x === "object" ? JSON.stringify(x) : String(x))).join(", ") : typeof v === "object" ? JSON.stringify(v) : String(v)}
         </div>
       ))}
     </span>

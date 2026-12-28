@@ -1,6 +1,7 @@
 import type { CrawledPage } from "../crawler/crawl";
 import { AI_BOTS, isAllowed } from "../crawler/robots";
 import type { AuditContext, CheckDef, PageHit } from "./types";
+import { evaluateTitle, titleIssueDetails } from "./title-query";
 
 // ---------- helpers ----------
 const stripSlash = (u: string) => u.replace(/\/$/, "");
@@ -241,6 +242,24 @@ export const CHECKS: CheckDef[] = [
         if (ps.length > 1) for (const p of ps) hits.push({ url: p.url, details: { title: t, count: ps.length } });
       }
       return hits.length ? { pages: hits } : null;
+    },
+  },
+  {
+    id: "title_off_query", group: "onpage", severity: "warning", effort: "S", scope: "site", applies: "indexable", needs: "serp",
+    title: "Title chưa khớp cách người dùng tìm kiếm",
+    why: "Tìm chủ đề của trang theo cách nói thông thường thì website không có trong 10 kết quả đầu, và title thiếu phần chính của truy vấn đó. Trang chỉ hiện khi gõ gần đúng nguyên văn title thì rất ít người tìm thấy.",
+    fix: "Viết lại title theo truy vấn người dùng hay gõ: đặt cụm truy vấn ở đầu, tham khảo cách đặt title của các kết quả đang đứng đầu (ghi trong chi tiết từng trang), dài 50 đến 60 ký tự. Sửa H1 và đoạn mở đầu cho khớp với title mới.",
+    test: (ctx) => {
+      const hits: PageHit[] = [];
+      let checked = 0;
+      for (const [url, serp] of ctx.titleSerp) {
+        const p = ctx.crawl.pages.get(url);
+        if (!p || !isIndexable(p) || !p.data!.title) continue;
+        checked++;
+        const e = evaluateTitle(p.data!.title, p.finalUrl, ctx.crawl.origin, serp);
+        if (e.off) hits.push({ url, details: titleIssueDetails(serp, e) });
+      }
+      return hits.length ? { pages: hits, ratio: hits.length / checked } : null;
     },
   },
   {

@@ -29,7 +29,7 @@ function ctx(pages: CrawledPage[], robotsRaw = "User-agent: *\nAllow: /\nSitemap
   return {
     crawl, project: { id: 1, domain: ORIGIN, language_code: "vi", gsc_property: "x", ga4_property: "y" },
     psi: [], gscInspections: new Map(), ga4KeyEvents: null, backlinks: null, clusters: [], placedLinks: { total: 0, missing: 0 },
-    priorityUrls: new Set(), available: new Set(),
+    priorityUrls: new Set(), titleSerp: new Map(), available: new Set(),
   };
 }
 

@@ -46,6 +46,16 @@ export type Market = { location_code: number; language_code: string; device?: st
 export type SerpItem = { rank: number; url: string; domain: string; title: string; description: string; type: string };
 export type Serp = { keyword: string; items: SerpItem[]; features: string[]; aiOverview: boolean; aiOverviewRefs: string[] };
 
+/** Link kết quả dạng google.com/goto?url=... (chế độ live trả về thay cho URL thật). */
+const isGoogleRedirect = (url: string) => /^https?:\/\/(www\.)?google\.[a-z.]+\/goto\?/i.test(url ?? "");
+
+/** Tên miền thật của một kết quả: khi URL là link chuyển hướng của Google thì lấy từ breadcrumb ("https://site.vn › muc"). */
+function realDomain(it: any): string {
+  if (!isGoogleRedirect(it.url)) return it.domain;
+  const m = /^https?:\/\/([^\s\/›]+)/i.exec(String(it.breadcrumb ?? ""));
+  return m ? m[1].toLowerCase() : it.domain;
+}
+
 function parseSerp(result: any, keyword: string): Serp {
   const items: SerpItem[] = [];
   const featureSet = new Set<string>();
@@ -54,7 +64,7 @@ function parseSerp(result: any, keyword: string): Serp {
   for (const it of result?.items ?? []) {
     featureSet.add(it.type);
     if (it.type === "organic") {
-      items.push({ rank: it.rank_group, url: it.url, domain: it.domain, title: it.title ?? "", description: it.description ?? "", type: "organic" });
+      items.push({ rank: it.rank_group, url: it.url, domain: realDomain(it), title: it.title ?? "", description: it.description ?? "", type: "organic" });
     } else if (it.type === "ai_overview") {
       aiOverview = true;
       for (const r of it.references ?? []) if (r.url) aiRefs.push(r.url);
@@ -84,7 +94,7 @@ export async function serpBatch(
   keywords: string[],
   m: Market,
   projectId: number,
-  opts: { depth?: number; essential?: boolean; onProgress?: (done: number, total: number) => Promise<void> | void } = {},
+  opts: { depth?: number; essential?: boolean; timeoutMs?: number; onProgress?: (done: number, total: number) => Promise<void> | void } = {},
 ): Promise<Map<string, Serp>> {
   const out = new Map<string, Serp>();
   const pending = new Map<string, string>(); // task id -> keyword
@@ -99,7 +109,7 @@ export async function serpBatch(
     );
     for (const t of j.tasks ?? []) if (t.id && t.data?.keyword) pending.set(t.id, t.data.keyword);
   }
-  const deadline = Date.now() + 60 * 60 * 1000;
+  const deadline = Date.now() + (opts.timeoutMs ?? 60 * 60 * 1000);
   while (pending.size > 0 && Date.now() < deadline) {
     await sleep(20000);
     for (const id of [...pending.keys()]) {

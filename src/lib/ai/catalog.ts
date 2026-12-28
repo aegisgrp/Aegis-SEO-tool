@@ -78,6 +78,7 @@ export type AiTask = {
 export const AI_TASKS: AiTask[] = [
   { id: "audit.summary", label: "Tóm tắt kết quả audit", where: "Trang Website, sau mỗi lần audit" },
   { id: "audit.explain", label: "Giải thích lỗi theo từng site", where: "Trang chi tiết một lỗi, nút giải thích" },
+  { id: "audit.title_query", label: "Đoán truy vấn người dùng hay tìm cho từng trang", where: "Quét website (so title với kết quả tìm kiếm) và Đề xuất sửa web" },
   { id: "recommend.steps", label: "Viết các bước làm cho đề xuất", where: "Đề xuất và lộ trình" },
   { id: "fixdoc.tags", label: "Đề xuất title và meta mới", where: "Đề xuất sửa web" },
   { id: "fixdoc.summary", label: "Tóm tắt tài liệu sửa web", where: "Đề xuất sửa web" },

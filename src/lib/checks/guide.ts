@@ -37,6 +37,7 @@ export const CHECK_GUIDE: Record<string, Guide> = {
   title_too_long: g("content", "Title mới dài khoảng 50 đến 60 ký tự, không bị cắt khi tìm trên Google."),
   title_too_short: g("content", "Title mới có từ khóa chính và từ 30 ký tự trở lên."),
   title_duplicate: g("content", "Không còn hai trang nào dùng chung một title."),
+  title_off_query: g("content", "Title mới chứa cụm truy vấn ghi trong chi tiết; sau 2 đến 4 tuần, tìm truy vấn đó trên Google (cửa sổ ẩn danh) thấy trang trong 10 kết quả đầu."),
   meta_desc_missing: g("content", "Mỗi trang trong danh sách có meta description riêng, 120 đến 160 ký tự."),
   meta_desc_too_long: g("content", "Meta description không quá 160 ký tự."),
   meta_desc_duplicate: g("content", "Không còn hai trang nào dùng chung một meta description."),

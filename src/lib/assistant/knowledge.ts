@@ -57,13 +57,14 @@ Trang "Tổng quan" (/p/ID) luôn có danh sách "Việc tiếp theo": mỗi bư
 Danh sách "Việc tiếp theo", điểm theo nhóm, tình hình các mảng, việc tool đang chạy. Có nút "Quét lại website".
 
 ## Website (/p/ID/audit), tên trong trang là "Site Audit"
-- Tool đọc website (số trang tối đa đặt trong Cài đặt), kiểm 67 tiêu chí và chấm điểm sức khỏe trên 100.
+- Tool đọc website (số trang tối đa đặt trong Cài đặt), kiểm 68 tiêu chí và chấm điểm sức khỏe trên 100.
 - 7 nhóm điểm: ${groupText}.
 - "Lỗi chặn" là lỗi nghiêm trọng nhất, cần sửa trước.
 - Bấm vào một lỗi để xem "Vì sao quan trọng", "Cách sửa" và toàn bộ trang bị ảnh hưởng. "Danh sách trang" liệt kê mọi trang đã quét.
 - "Quét lại" để quét lần mới; trang có phần so sánh với lần quét trước.
 - Sau khi quét, các lỗi tự thành đề xuất ở "Đề xuất và lộ trình".
 - Tiêu chí thiếu nguồn dữ liệu (ví dụ chưa có Search Console) ghi "chưa chấm" và không tính vào điểm.
+- Tiêu chí "Title chưa khớp cách người dùng tìm kiếm": với 20 trang dịch vụ và bài viết giá trị cao nhất, tool lấy truy vấn người dùng hay gõ cho chủ đề của trang (từ khóa đã duyệt có trang đích, chưa có thì AI đoán theo cách nói đời thường), xem 10 kết quả đầu trên Google cho truy vấn đó, rồi báo trang nào website không có trong 10 kết quả đầu và title thiếu phần chính của truy vấn. Chi tiết từng trang ghi truy vấn, cụm title đang thiếu và title của các website đang đứng đầu. Cần DataForSEO (khoảng 0,0012 USD mỗi truy vấn mới, kết quả dùng lại 14 ngày) và AI hoặc từ khóa đã duyệt; thiếu thì ghi "chưa chấm". Title khớp truy vấn mà trang vẫn chưa lên thì không báo ở đây, vì khi đó nguyên nhân nằm ở nội dung, liên kết và độ uy tín của website chứ không phải title.
 
 ## Thương hiệu và MXH (/p/ID/brand)
 Ba bước:
@@ -102,7 +103,7 @@ Sau khi quét, các đề xuất về mạng xã hội và thương hiệu tự 
 - "Cơ hội tăng trưởng", nút "Tìm cơ hội": tool đọc Search Console tìm từ khóa đang ở vị trí 4 đến 15 (đẩy lên top 3), trang tụt lượt nhấp từ 30%, trang đứng top 5 nhưng ít người bấm, các trang tranh nhau một từ khóa. Có ô chọn "So từ khóa với đối thủ" (cần DataForSEO, tốn phí). Mỗi cơ hội có ước tính lượt nhấp tăng thêm mỗi tháng kèm cách tính; đây là ước tính, không phải cam kết. Cần Search Console đã kết nối và có vài tuần số liệu. Tool cũng tự tìm sau mỗi lần đồng bộ Google hằng ngày.
 - Đo kết quả: việc cơ hội đã đánh dấu "Xong" được tool tự so lại sau 28 ngày (lượt nhấp và vị trí của trang trước và sau), hiện trong thẻ việc và trong báo cáo tháng.
 - "Xếp lại chặng" để chia lại 30, 60, 90 ngày. "Thêm việc thủ công" ở cuối trang. "Hiện việc đã đóng" để xem việc đã xong hoặc đã bỏ.
-- Nút "File sửa web gửi khách" (/p/ID/improve): tạo tài liệu từ kết quả quét website để gửi khách và đội làm web; sửa trực tiếp được, bấm "Lưu chỉnh sửa" rồi sao chép.
+- Nút "File sửa web gửi khách" (/p/ID/improve): tạo tài liệu từ kết quả quét website để gửi khách và đội làm web; sửa trực tiếp được, bấm "Lưu chỉnh sửa" rồi sao chép. Title đề xuất trong tài liệu được viết theo truy vấn người dùng hay gõ và theo cách đặt title của các website đang đứng đầu Google cho truy vấn đó; bảng có cột "Người dùng hay tìm" và bên dưới liệt kê các title đang đứng đầu để đối chiếu (cần DataForSEO, tối đa 40 trang mỗi tài liệu).
 
 ## Proposal (/p/ID/proposal)
 - Bấm "Tạo proposal" (có ô "Ghi chú cho AI" không bắt buộc). Mất vài phút. Kết quả là file Word và PDF: A4, Times New Roman 13, có trang bìa, mục lục, số trang.
@@ -160,7 +161,7 @@ Công cụ lẻ không cần project: kiểm 1 URL (cùng bộ tiêu chí với 
 - Trend chạy được khi có Search Console của project hoặc có DataForSEO (có cả hai thì đầy đủ hơn).
 - ScrapeCreators: số liệu công khai của Facebook, Instagram, TikTok, YouTube, LinkedIn. Tính phí theo credit.
 - Google (tài khoản kỹ thuật): Search Console, GA4, PageSpeed. Miễn phí, nhưng khách phải cấp quyền xem.
-- AI (Claude hoặc GPT): tóm tắt, các bước thực hiện, brief, nhận xét nội dung, proposal, báo cáo, và chính trợ lý này. Kết nối và chọn model ở "Mô hình AI" (/models).
+- AI (Claude hoặc GPT): tóm tắt, đoán truy vấn người dùng hay tìm cho từng trang, các bước thực hiện, title và meta đề xuất, brief, nhận xét nội dung, proposal, báo cáo, và chính trợ lý này. Kết nối và chọn model ở "Mô hình AI" (/models).
 - Nguồn nào đang kết nối xem ở "Kết nối dữ liệu" (/setup). Khóa của DataForSEO, ScrapeCreators, Google do quản trị viên cài trên máy chủ; nhân viên không tự thêm trong app được, cần thì báo quản trị viên. Riêng AI thì quản trị viên kết nối ngay trong app ở "Mô hình AI" (/models).
 
 # MÔ HÌNH AI (/models)

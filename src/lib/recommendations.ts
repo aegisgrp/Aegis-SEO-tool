@@ -115,6 +115,7 @@ const COVERAGE: Record<string, string> = {
 export function detailText(d: any): string {
   if (!d || !Object.keys(d).length) return "";
   const parts: string[] = [];
+  if (d.query && d.top_titles) return `tìm "${d.query}" không thấy website trong 10 kết quả đầu${d.title_missing?.length ? `; title thiếu "${[].concat(d.title_missing).join('", "')}"` : ""}`;
   if (d.coverage) parts.push(COVERAGE[d.coverage] ?? `Google báo: ${d.coverage}`);
   if (d.lcp_ms) parts.push(`tải nội dung chính ${(d.lcp_ms / 1000).toFixed(1)} giây (nên dưới 2,5 giây)`);
   if (d.length) parts.push(`dài ${d.length} ký tự`);

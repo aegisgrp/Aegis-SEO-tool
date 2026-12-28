@@ -1,9 +1,10 @@
 import type { CrawlResult, CrawledPage } from "../crawler/crawl";
 import type { PsiResult } from "../connectors/pagespeed";
+import type { TitleSerp } from "./title-query";
 
 export type Group = "crawl" | "onpage" | "performance" | "content" | "structure" | "authority" | "measurement";
 export type Severity = "error" | "warning" | "notice";
-export type Need = "gsc" | "psi" | "ga4" | "backlinks" | "keywords";
+export type Need = "gsc" | "psi" | "ga4" | "backlinks" | "keywords" | "serp";
 export type Effort = "S" | "M" | "L";
 export type Pillar = "technical" | "content" | "authority" | "measurement";
 
@@ -31,6 +32,8 @@ export type AuditContext = {
   clusters: { name: string; landing_exists: boolean }[];
   placedLinks: { total: number; missing: number };
   priorityUrls: Set<string>;
+  /** Truy vấn người dùng hay gõ và kết quả tìm kiếm top 10 cho từng trang được so title (khóa: URL trang). */
+  titleSerp: Map<string, TitleSerp>;
   available: Set<Need>;
 };
 

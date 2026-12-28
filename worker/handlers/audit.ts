@@ -9,6 +9,8 @@ import { askAI } from "@/lib/ai";
 import { runChecks, computeScores } from "@/lib/checks/engine";
 import { isIndexable, CHECK_MAP } from "@/lib/checks/registry";
 import { GROUPS, type AuditContext, type Need } from "@/lib/checks/types";
+import { pickTitlePages, type TitleSerp } from "@/lib/checks/title-query";
+import { loadTitleSerps, TITLE_SERP_PAGES } from "@/lib/title-serp";
 import { syncAuditTasks } from "@/lib/roadmap";
 import { detectProjectSiteKind, ensureSteps } from "@/lib/recommendations";
 import { collectSocialLinks } from "@/lib/social/discover";
@@ -84,6 +86,26 @@ export const auditRun: Handler = async (job, ctx) => {
       }
     }
 
+    // Title so với cách người dùng tìm: lấy truy vấn và title các kết quả đang đứng đầu cho những trang giá trị cao nhất
+    let titleSerp = new Map<string, TitleSerp>();
+    let titleNotes: string[] = [];
+    try {
+      const picked = pickTitlePages(
+        idx.map((p) => ({ url: p.url, pageType: p.pageType, value: p.value, inlinks: p.inlinks, lang: p.data!.lang, title: p.data!.title, h1: p.data!.h1, sample: p.data!.textSample })),
+        project.language_code,
+        TITLE_SERP_PAGES,
+      );
+      if (picked.length) {
+        await ctx.progress(`So title của ${picked.length} trang với kết quả tìm kiếm`);
+        const r = await loadTitleSerps(projectId, picked, { progress: ctx.progress });
+        titleSerp = r.map;
+        titleNotes = r.notes;
+        if (titleSerp.size) available.add("serp");
+      }
+    } catch (e: any) {
+      titleNotes = [`Chưa so được title với kết quả tìm kiếm: ${e.message}`];
+    }
+
     const [bl] = await sql`select summary from backlink_snapshots where project_id = ${projectId} order by fetched_at desc limit 1`;
     if (bl) available.add("backlinks");
     // Chỉ chấm cụm có từ đã duyệt (giống việc trong lộ trình); cụm toàn từ ứng viên chưa phải mục tiêu của site
@@ -106,6 +128,7 @@ export const auditRun: Handler = async (job, ctx) => {
       clusters: clusters.map((c) => ({ name: c.name, landing_exists: c.landing_exists })),
       placedLinks: { total: pl.total, missing: pl.missing },
       priorityUrls: new Set(pri.map((r) => r.u)),
+      titleSerp,
       available,
     };
 
@@ -180,6 +203,7 @@ export const auditRun: Handler = async (job, ctx) => {
       available: [...available],
       psi_errors: [...new Set(psiErrors)].slice(0, 3),
       social_links: collectSocialLinks(crawl.pages.values()),
+      title_serp: { checked: titleSerp.size, notes: titleNotes.slice(0, 3) },
     };
 
     // AI tóm tắt cho khách (nếu có key)
