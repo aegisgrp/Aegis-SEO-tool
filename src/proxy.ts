@@ -3,8 +3,8 @@ import { SESSION_COOKIE, authConfig, readSession } from "@/lib/auth";
 import { accessCached } from "@/lib/users";
 
 // Đường dẫn mở không cần đăng nhập: trang đăng nhập, luồng OAuth, link báo cáo gửi khách,
-// cổng công khai cho website (tự kiểm khóa riêng, xem src/lib/public-check/handler.ts)
-const PUBLIC = [/^\/login$/, /^\/api\/auth\//, /^\/r\//, /^\/api\/public\//];
+// trang khách duyệt đề xuất (/duyet, ghi qua /api/public/duyet), cổng công khai cho website (tự kiểm khóa riêng, xem src/lib/public-check/handler.ts)
+const PUBLIC = [/^\/login$/, /^\/api\/auth\//, /^\/r\//, /^\/duyet\//, /^\/api\/public\//];
 
 export async function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;

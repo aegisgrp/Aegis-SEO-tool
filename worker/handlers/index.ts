@@ -12,6 +12,7 @@ import { reportGenerate } from "./report";
 import { fixDocGenerate } from "./fixdoc";
 import { recommendSteps } from "./recommend";
 import { proposalBuild } from "./proposal";
+import { approvalBuild, approvalExport, approvalRevise, approvalVerify } from "./approval";
 import { brandDiscover, brandScan } from "./brand";
 import { opportunitiesDetect } from "./opportunities";
 
@@ -30,6 +31,10 @@ export const handlers: Record<JobType, Handler> = {
   "content.fixdoc": fixDocGenerate,
   "recommend.steps": recommendSteps,
   "proposal.build": proposalBuild,
+  "approval.build": approvalBuild,
+  "approval.export": approvalExport,
+  "approval.verify": approvalVerify,
+  "approval.revise": approvalRevise,
   "brand.discover": brandDiscover,
   "brand.scan": brandScan,
   "opportunities.detect": opportunitiesDetect,

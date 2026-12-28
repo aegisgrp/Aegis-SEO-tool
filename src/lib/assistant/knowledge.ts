@@ -48,8 +48,9 @@ Menu "Quản trị" (bấm để mở, ở cuối thanh bên): ${ADMIN_MENU.map(
 4. "Từ khóa" (/p/ID/keywords): nghiên cứu, gom cụm và duyệt bộ từ khóa mục tiêu.
 5. "Thứ hạng và KPI" (/p/ID/rank): đo thứ hạng gốc; tool tự đo lại theo lịch.
 6. "Đề xuất và lộ trình": lead duyệt việc, đội thực hiện theo chặng 30, 60, 90 ngày, đánh dấu "Xong" khi làm xong.
-7. "Nội dung" (/p/ID/content): tạo brief, viết bài, duyệt, đăng.
-8. "Báo cáo tháng" (/p/ID/reports): bản nháp tự tạo đầu tháng, lead sửa và duyệt, gửi link chỉ đọc cho khách.
+7. "Duyệt và bàn giao" (/p/ID/approval): khách duyệt một lần qua link (việc sửa web và chủ đề bài mới); chốt xong tải file Excel gửi team content, file Word gửi dev; dev báo xong thì bấm "Kiểm tra website" để nghiệm thu.
+8. "Nội dung" (/p/ID/content): tạo brief, viết bài, duyệt, đăng.
+9. "Báo cáo tháng" (/p/ID/reports): bản nháp tự tạo đầu tháng, lead sửa và duyệt, gửi link chỉ đọc cho khách.
 Trang "Tổng quan" (/p/ID) luôn có danh sách "Việc tiếp theo": mỗi bước một nút bấm. Khi không biết làm gì tiếp, mở Tổng quan.
 
 # TỪNG TRANG
@@ -103,7 +104,7 @@ Sau khi quét, các đề xuất về mạng xã hội và thương hiệu tự 
 - "Cơ hội tăng trưởng", nút "Tìm cơ hội": tool đọc Search Console tìm từ khóa đang ở vị trí 4 đến 15 (đẩy lên top 3), trang tụt lượt nhấp từ 30%, trang đứng top 5 nhưng ít người bấm, các trang tranh nhau một từ khóa. Có ô chọn "So từ khóa với đối thủ" (cần DataForSEO, tốn phí). Mỗi cơ hội có ước tính lượt nhấp tăng thêm mỗi tháng kèm cách tính; đây là ước tính, không phải cam kết. Cần Search Console đã kết nối và có vài tuần số liệu. Tool cũng tự tìm sau mỗi lần đồng bộ Google hằng ngày.
 - Đo kết quả: việc cơ hội đã đánh dấu "Xong" được tool tự so lại sau 28 ngày (lượt nhấp và vị trí của trang trước và sau), hiện trong thẻ việc và trong báo cáo tháng.
 - "Xếp lại chặng" để chia lại 30, 60, 90 ngày. "Thêm việc thủ công" ở cuối trang. "Hiện việc đã đóng" để xem việc đã xong hoặc đã bỏ.
-- Nút "File sửa web gửi khách" (/p/ID/improve): tạo tài liệu từ kết quả quét website để gửi khách và đội làm web; sửa trực tiếp được, bấm "Lưu chỉnh sửa" rồi sao chép. Title đề xuất trong tài liệu được viết theo truy vấn người dùng hay gõ và theo cách đặt title của các website đang đứng đầu Google cho truy vấn đó; bảng có cột "Người dùng hay tìm" và bên dưới liệt kê các title đang đứng đầu để đối chiếu (cần DataForSEO, tối đa 40 trang mỗi tài liệu).
+- Nút "File sửa web gửi khách" (/p/ID/improve): tài liệu markdown riêng lẻ; muốn khách duyệt rồi bàn giao cho dev và content thì dùng "Duyệt và bàn giao". Tạo tài liệu từ kết quả quét website để gửi khách và đội làm web; sửa trực tiếp được, bấm "Lưu chỉnh sửa" rồi sao chép. Title đề xuất trong tài liệu được viết theo truy vấn người dùng hay gõ và theo cách đặt title của các website đang đứng đầu Google cho truy vấn đó; bảng có cột "Người dùng hay tìm" và bên dưới liệt kê các title đang đứng đầu để đối chiếu (cần DataForSEO, tối đa 40 trang mỗi tài liệu).
 
 ## Proposal (/p/ID/proposal)
 - Bấm "Tạo proposal" (có ô "Ghi chú cho AI" không bắt buộc). Mất vài phút. Kết quả là file Word và PDF: A4, Times New Roman 13, có trang bìa, mục lục, số trang.
@@ -112,6 +113,16 @@ Sau khi quét, các đề xuất về mạng xã hội và thương hiệu tự 
 - Proposal chụp số liệu tại lúc tạo. Muốn số mới (ví dụ vừa quét lại) thì tạo proposal mới.
 - Mục mạng xã hội chỉ có khi đã quét thương hiệu. Logo, tên, địa chỉ, người lập trên trang bìa lấy từ "Thông tin agency" (/agency).
 - Phần nhận định do AI viết, cần người phụ trách đọc lại trước khi gửi khách.
+
+## Duyệt và bàn giao (/p/ID/approval)
+Mục đích: khách chỉ duyệt một lần. Sau khi chốt, mỗi đội nhận đúng một file: team content nhận file Excel (kế hoạch bài mới), dev nhận file Word (sửa các trang đang có, không cần nội dung mới). Không gửi file content cho dev. Bài viết: Aegis đưa chủ đề và từ khóa, khách tự viết để đảm bảo đúng chuyên môn.
+- Tạo đợt: điền tên đợt, số bài mỗi tuần, số tuần, ngày đăng bài đầu tiên, kênh đăng (cột Platform), ghi chú cho AI, bấm "Tạo đợt duyệt". Mất vài phút.
+- App tự soạn hai phần. "Sửa các trang đang có": lấy từ lần quét website gần nhất, gồm một mục bảng tiêu đề và mô tả mới cho từng trang (viết theo câu người dùng tìm và title đang đứng đầu Google, cần DataForSEO, tối đa 40 trang được tra), mỗi nhóm lỗi chính một mục, các việc nhỏ gom thành một mục. "Chủ đề bài viết mới": lấy từ khóa có "Dùng cho" là Blog (từ khóa đã duyệt trước, rồi tới từ khóa chờ duyệt mà "Lọc theo dịch vụ" chấm là đúng hoặc gần dịch vụ của khách; khách duyệt chủ đề cũng là duyệt từ khóa), gom theo cụm, bỏ từ khóa đã có bài, brief, trang đích hoặc đã nằm trong đợt khác; AI đặt tên bài, tiêu đề SEO, mô tả, dạng bài. Số chủ đề bằng số bài mỗi tuần nhân số tuần.
+- Thiếu thì thêm tay: cuối mỗi phần có "Thêm việc sửa web bằng tay" (ví dụ nút Zalo, sự kiện GA4) và "Thêm chủ đề bằng tay". Mỗi mục có "Sửa nội dung" (bảng tiêu đề sửa được từng dòng, có cảnh báo độ dài: tiêu đề tối đa 60 ký tự, mô tả 140 đến 155) và "Xóa mục".
+- "1. Gửi khách duyệt": bấm "Tạo link duyệt", sao chép link hoặc tin nhắn mẫu gửi qua Zalo, email. Khách mở link không cần đăng nhập, bấm Duyệt, Cần sửa hoặc Bỏ cho từng mục, ghi góp ý, rồi bấm "Gửi phản hồi". Khách góp ý qua Zalo thì nhân viên chọn ở ô "Ghi thay khách" trong từng mục. "Thu hồi link" để khóa link cũ.
+- Mục khách đánh "Cần sửa": nhân viên sửa nội dung theo góp ý, lưu, rồi bấm "Đã sửa, đưa vào file". Khách không phải duyệt lại.
+- "4. Chốt và xuất file": chỉ chốt được khi mọi mục đã Duyệt hoặc Bỏ và không còn mục "Cần sửa" chưa sửa. Chốt xong tải "File content (Excel)" (cột Date, Content Pillar, Topic, Keyword SEO, Tiêu đề SEO, Mô tả SEO, Format, Người PIC nội dung, Status, Platform, Post link, Notes; có thêm trang Nguyên tắc SEO; ngày đăng xếp theo số bài mỗi tuần, 3 bài là thứ Hai, Tư, Sáu) và "File dev (Word)" (thứ tự làm, từng việc kèm các bước, bảng tiêu đề và mô tả, góp ý của khách, bảng nghiệm thu, danh sách việc khách bỏ). "Mở lại" để sửa tiếp (file cũ bị xóa). Đổi cài đặt lịch đăng sau khi chốt thì app tự xuất lại file.
+- "5. Nghiệm thu": khi dev báo xong, bấm "Kiểm tra website": app mở lại từng trang trong bảng và so tiêu đề, mô tả với file dev, liệt kê trang chưa khớp. Các việc khác so với lần quét website chạy sau ngày chốt: bấm "Quét lại website", chờ xong rồi kiểm tra lại. Sự kiện GA4, trường bắt buộc trong trang quản trị, tốc độ PageSpeed thì kiểm tay.
 
 ## Nội dung (/p/ID/content), tên trong trang là "Content Studio"
 - "Tạo brief mới": chọn từ cụm hoặc từ khóa đã duyệt (hoặc nhập từ khóa), bấm "Tạo brief". AI soạn brief từ kết quả tìm kiếm: title và meta đề xuất, dàn ý, câu hỏi thường gặp, khoảng trống, link nội bộ, CTA.
@@ -161,7 +172,7 @@ Công cụ lẻ không cần project: kiểm 1 URL (cùng bộ tiêu chí với 
 - Trend chạy được khi có Search Console của project hoặc có DataForSEO (có cả hai thì đầy đủ hơn).
 - ScrapeCreators: số liệu công khai của Facebook, Instagram, TikTok, YouTube, LinkedIn. Tính phí theo credit.
 - Google (tài khoản kỹ thuật): Search Console, GA4, PageSpeed. Miễn phí, nhưng khách phải cấp quyền xem.
-- AI (Claude hoặc GPT): tóm tắt, đoán truy vấn người dùng hay tìm cho từng trang, các bước thực hiện, title và meta đề xuất, brief, nhận xét nội dung, proposal, báo cáo, và chính trợ lý này. Kết nối và chọn model ở "Mô hình AI" (/models).
+- AI (Claude hoặc GPT): tóm tắt, chủ đề bài mới trong đợt duyệt, đoán truy vấn người dùng hay tìm cho từng trang, các bước thực hiện, title và meta đề xuất, brief, nhận xét nội dung, proposal, báo cáo, và chính trợ lý này. Kết nối và chọn model ở "Mô hình AI" (/models).
 - Nguồn nào đang kết nối xem ở "Kết nối dữ liệu" (/setup). Khóa của DataForSEO, ScrapeCreators, Google do quản trị viên cài trên máy chủ; nhân viên không tự thêm trong app được, cần thì báo quản trị viên. Riêng AI thì quản trị viên kết nối ngay trong app ở "Mô hình AI" (/models).
 
 # MÔ HÌNH AI (/models)

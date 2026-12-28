@@ -19,6 +19,7 @@ export const MENU: { group: string; items: MenuItem[] }[] = [
     items: [
       { path: "/roadmap", label: "Đề xuất và lộ trình", prospect: true, also: ["/improve"] },
       { path: "/proposal", label: "Proposal", prospect: true },
+      { path: "/approval", label: "Duyệt và bàn giao", prospect: false },
     ],
   },
   {

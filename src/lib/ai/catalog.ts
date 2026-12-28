@@ -82,6 +82,7 @@ export const AI_TASKS: AiTask[] = [
   { id: "recommend.steps", label: "Viết các bước làm cho đề xuất", where: "Đề xuất và lộ trình" },
   { id: "fixdoc.tags", label: "Đề xuất title và meta mới", where: "Đề xuất sửa web" },
   { id: "fixdoc.summary", label: "Tóm tắt tài liệu sửa web", where: "Đề xuất sửa web" },
+  { id: "approval.topics", label: "Đặt chủ đề bài viết mới để khách duyệt", where: "Duyệt và bàn giao" },
   { id: "content.brief", label: "Soạn brief bài viết", where: "Nội dung" },
   { id: "trends.relevance", label: "Chấm mức liên quan của trend", where: "Trend" },
   { id: "keywords.qualify", label: "Lọc từ khóa theo dịch vụ của khách", where: "Từ khóa, nút Lọc theo dịch vụ" },
