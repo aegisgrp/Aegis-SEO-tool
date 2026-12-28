@@ -1,16 +1,8 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { MENU, ADMIN_MENU } from "@/lib/menu";
+import { ADMIN_MENU, visibleMenu, pageOf, sectionOf } from "@/lib/menu";
 
-type Item = { href: string; label: string; also?: string[] };
-type Group = { title?: string; items: Item[] };
-
-// Menu lấy từ src/lib/menu.ts, dùng chung với trợ lý trong app.
-const toGroups = (prospectOnly: boolean): Group[] =>
-  MENU.map((g) => ({ title: g.group || undefined, items: g.items.filter((i) => !prospectOnly || i.prospect).map((i) => ({ href: i.path, label: i.label, also: i.also })) })).filter((g) => g.items.length);
-const CLIENT = toGroups(false);
-const PROSPECT = toGroups(true);
 const ADMIN = ADMIN_MENU.map((a) => ({ href: a.path, label: a.label }));
 
 export function Sidebar({ projects, user, hidden = [] }: { projects: { id: number; name: string; stage: string }[]; user?: { name: string; email: string } | null; hidden?: string[] }) {
@@ -19,8 +11,10 @@ export function Sidebar({ projects, user, hidden = [] }: { projects: { id: numbe
   const m = path.match(/^\/p\/(\d+)/);
   const pid = m ? Number(m[1]) : null;
   const current = projects.find((p) => p.id === pid);
-  const isActive = (x: Item) => (x.href === "" ? path === `/p/${pid}` : [x.href, ...(x.also ?? [])].some((h) => path.startsWith(`/p/${pid}${h}`)));
-  const groups = (current?.stage === "prospect" ? PROSPECT : CLIENT).map((g) => ({ ...g, items: g.items.filter((x) => !hidden.includes(x.href)) })).filter((g) => g.items.length);
+  // Mục đang mở: mục chứa trang hiện tại (kể cả khi đang ở tab thứ hai của mục)
+  const sub = pid ? path.slice(`/p/${pid}`.length) : "";
+  const open = sectionOf(pageOf(sub));
+  const groups = visibleMenu(current?.stage === "prospect", hidden);
   const clients = projects.filter((p) => p.stage !== "prospect");
   const prospects = projects.filter((p) => p.stage === "prospect");
 
@@ -42,10 +36,10 @@ export function Sidebar({ projects, user, hidden = [] }: { projects: { id: numbe
         <nav>
           {groups.map((g, i) => (
             <div key={i}>
-              {g.title && <div className="section">{g.title}</div>}
-              {g.items.map((x) => (
-                <Link key={x.href} href={`/p/${pid}${x.href}`} className={isActive(x) ? "active" : ""}>
-                  {x.label}
+              {g.group && <div className="section">{g.group}</div>}
+              {g.items.map((s) => (
+                <Link key={s.label} href={`/p/${pid}${s.tabs[0].path}`} className={open?.label === s.label ? "active" : ""}>
+                  {s.label}
                 </Link>
               ))}
             </div>

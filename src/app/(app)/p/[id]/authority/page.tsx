@@ -3,7 +3,7 @@ import { getProject } from "@/lib/projects";
 import { features } from "@/lib/env";
 import { PageHead, Card, Stat, StatusBadge, Empty, NeedsSetup, fmtDate, fmtNum, shortUrl } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
-import { JobList } from "@/components/JobList";
+import { JobStatus } from "@/components/JobList";
 import { refreshBacklinksAction, addPlacedLinks, verifyOne, verifyAll, deletePlacedLink } from "./actions";
 
 function delta(cur: number, prev: number | null) {
@@ -26,7 +26,8 @@ export default async function AuthorityPage({ params }: { params: Promise<{ id: 
 
   return (
     <>
-      <PageHead title="Authority Monitor" sub="Backlink, tên miền trỏ về và kiểm tra link đã đặt sau khi đăng" />
+      <PageHead title="Backlink" sub="Backlink, tên miền trỏ về và kiểm tra link đã đặt sau khi đăng" />
+      <JobStatus projectId={p.id} types={["authority.backlinks", "authority.verify_links"]} />
 
       <Card
         title="Backlink"
@@ -163,14 +164,7 @@ export default async function AuthorityPage({ params }: { params: Promise<{ id: 
         </form>
       </Card>
 
-      <div className="grid grid-2">
-        <Card title="Nhắc tên thương hiệu">
-          <p className="small muted">Theo dõi lượt nhắc thương hiệu (không kèm link) chưa nằm trong phạm vi bản này. Tạm thời dùng Google Alerts cho tên thương hiệu và ghi các bài có nhắc vào bảng link đã đặt.</p>
-        </Card>
-        <Card title="Job">
-          <JobList projectId={p.id} types={["authority.backlinks", "authority.verify_links"]} />
-        </Card>
-      </div>
+      <p className="small muted">Theo dõi lượt nhắc tên thương hiệu (không kèm link) chưa có trong bản này. Tạm dùng Google Alerts cho tên thương hiệu và ghi các bài có nhắc vào bảng link đã đặt.</p>
     </>
   );
 }

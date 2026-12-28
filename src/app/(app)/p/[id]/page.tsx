@@ -9,7 +9,7 @@ import { monthSpend } from "@/lib/usage";
 import { scoreBand } from "@/lib/checks/engine";
 import { GROUPS, type Group } from "@/lib/checks/types";
 import { PageHead, Card, Stat, Bar, fmtNum, fmtPct, fmtDate, fmtUsd } from "@/components/ui";
-import { JobList } from "@/components/JobList";
+import { JobStatus } from "@/components/JobList";
 import { SubmitButton } from "@/components/SubmitButton";
 import { runAudit, convertToClient } from "../../actions";
 import { nextSteps } from "@/lib/next-steps";
@@ -62,6 +62,7 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
           </>
         }
       />
+      <JobStatus projectId={p.id} />
 
       <Card title={current ? `Việc tiếp theo: ${current.title}` : "Đã xong các bước thiết lập"} className="mb">
         <ol className="next-steps">
@@ -145,9 +146,7 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
         </div>
       )}
 
-      <Card title="Việc tool đang chạy" className="mt">
-        <JobList projectId={p.id} />
-      </Card>
+      <p className="small muted mt">Muốn xem tool đã chạy những gì cho khách này? Mở <Link href={`/p/${p.id}/log`}>Nhật ký</Link>.</p>
     </>
   );
 }

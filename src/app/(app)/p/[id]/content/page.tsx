@@ -4,7 +4,7 @@ import { getProject } from "@/lib/projects";
 import { features } from "@/lib/env";
 import { PageHead, Card, Stat, StatusBadge, Empty, fmtDate, fmtNum, shortUrl } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
-import { JobList } from "@/components/JobList";
+import { JobStatus } from "@/components/JobList";
 import { createBrief, markNeedsOptimization } from "./actions";
 
 const COLUMNS: { status: string; label: string; hint: string }[] = [
@@ -52,7 +52,8 @@ export default async function ContentPage({ params, searchParams }: { params: Pr
 
   return (
     <>
-      <PageHead title="Content Studio" sub="Brief từ SERP, chấm bài theo checklist, duyệt lead và chuyên gia, theo dõi sau khi đăng" />
+      <PageHead title="Nội dung" sub="Brief từ SERP, chấm bài theo checklist, duyệt lead và chuyên gia, theo dõi sau khi đăng" />
+      <JobStatus projectId={p.id} types={["content.brief", "content.score"]} />
       {err === "keyword" && <div className="notice bad mb">Chọn hoặc nhập một từ khóa để tạo brief.</div>}
       {!features.dataforseo && (
         <div className="notice warn mb">
@@ -149,9 +150,6 @@ export default async function ContentPage({ params, searchParams }: { params: Pr
             </div>
             <SubmitButton pendingText="Đang xếp hàng...">Tạo brief</SubmitButton>
           </form>
-        </Card>
-        <Card title="Job nội dung">
-          <JobList projectId={p.id} types={["content.brief", "content.score"]} />
         </Card>
       </div>
 

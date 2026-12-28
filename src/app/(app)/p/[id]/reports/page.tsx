@@ -4,7 +4,7 @@ import { getProject } from "@/lib/projects";
 import { features } from "@/lib/env";
 import { PageHead, Card, StatusBadge, Empty, fmtDate } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
-import { JobList } from "@/components/JobList";
+import { JobStatus } from "@/components/JobList";
 import { generateReport } from "./actions";
 
 export default async function ReportsPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string; queued?: string }> }) {
@@ -19,10 +19,11 @@ export default async function ReportsPage({ params, searchParams }: { params: Pr
   return (
     <>
       <PageHead title="Báo cáo tháng" sub="Tổng hợp KPI, truy cập, sức khỏe site và việc đã làm. Lead duyệt rồi gửi link chỉ đọc cho khách." />
+      <JobStatus projectId={p.id} types={["report.generate"]} />
       {err === "period" && <div className="notice bad mb">Chọn kỳ báo cáo.</div>}
-      {queued && <div className="notice mb">Đang tạo báo cáo tháng {queued}. Xem tiến độ ở bảng Job.</div>}
+      {queued && <div className="notice mb">Đang tạo báo cáo tháng {queued}. Tiến độ hiện ngay dưới tiêu đề trang.</div>}
       {!features.ai && <div className="notice mb">Chưa kết nối AI: đoạn tóm tắt được viết theo mẫu từ số liệu, lead có thể sửa trước khi duyệt.</div>}
-      <div className="grid grid-2 mb">
+      <div className="mb">
         <Card title="Tạo báo cáo">
           <form action={generateReport} className="row">
             <input type="hidden" name="projectId" value={p.id} />
@@ -31,7 +32,6 @@ export default async function ReportsPage({ params, searchParams }: { params: Pr
           </form>
           <p className="faint small mt">Báo cáo tháng trước được tạo nháp tự động vào đầu mỗi tháng. Làm mới sẽ đưa báo cáo về trạng thái nháp.</p>
         </Card>
-        <Card title="Job"><JobList projectId={p.id} types={["report.generate"]} limit={5} /></Card>
       </div>
       <Card>
         {reports.length === 0 ? <Empty>Chưa có báo cáo.</Empty> : (

@@ -4,7 +4,7 @@ import { features } from "@/lib/env";
 import { getProject } from "@/lib/projects";
 import { PageHead, Card, Stat, Badge, StatusBadge, Empty, NeedsSetup, fmtNum, shortUrl } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
-import { JobList } from "@/components/JobList";
+import { JobStatus } from "@/components/JobList";
 import { STAGE_LABEL, INTENT_LABEL, PAGE_TYPE_LABEL, type Stage, type Intent, type PageType } from "@/lib/keywords/classify";
 import { addKeywords, importCsv, bulkKeywords, startJob, updateCluster, detectLandingAction, approveCluster } from "./actions";
 import { ServicesCard, PlanView } from "./plan";
@@ -36,7 +36,7 @@ export default async function KeywordsPage({ params, searchParams }: { params: P
   return (
     <>
       <PageHead
-        title="Nghiên cứu từ khóa"
+        title="Từ khóa"
         sub={`${p.domain} · đo tại ${p.country}, ${p.language_code}, ${p.device}`}
         actions={
           <>
@@ -47,6 +47,7 @@ export default async function KeywordsPage({ params, searchParams }: { params: P
           </>
         }
       />
+      <JobStatus projectId={p.id} types={["keywords.qualify", "keywords.expand", "keywords.metrics", "keywords.cluster", "keywords.gsc_import"]} />
       {!dfs && (
         <div className="mb">
           <NeedsSetup what="DataForSEO">
@@ -74,9 +75,6 @@ export default async function KeywordsPage({ params, searchParams }: { params: P
       {tab === "clusters" && <ClusterView pid={p.id} />}
       {tab === "add" && <AddPanel pid={p.id} dfs={dfs} google={features.google && Boolean(p.gsc_property)} />}
 
-      <Card title="Job gần đây" className="mt">
-        <JobList projectId={p.id} types={["keywords.qualify", "keywords.expand", "keywords.metrics", "keywords.cluster", "keywords.gsc_import"]} />
-      </Card>
     </>
   );
 }

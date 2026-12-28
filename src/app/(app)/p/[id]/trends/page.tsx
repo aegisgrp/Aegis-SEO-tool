@@ -4,7 +4,7 @@ import { features } from "@/lib/env";
 import { getProject } from "@/lib/projects";
 import { PageHead, Card, Stat, Badge, StatusBadge, Empty, fmtNum, fmtDate } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
-import { JobList } from "@/components/JobList";
+import { JobStatus } from "@/components/JobList";
 import { scanNow, trendAction } from "./actions";
 
 const SOURCE: Record<string, string> = { gsc_new: "Search Console", trends: "Google Trends", related_rising: "Liên quan đang tăng" };
@@ -29,7 +29,7 @@ export default async function TrendsPage({ params, searchParams }: { params: Pro
   return (
     <>
       <PageHead
-        title="Trend Radar"
+        title="Trend"
         sub="Truy vấn đang nổi lên theo chủ đề và thị trường của project. Quét tự động mỗi tuần."
         actions={
           <form action={scanNow} className="inline-form">
@@ -38,6 +38,7 @@ export default async function TrendsPage({ params, searchParams }: { params: Pro
           </form>
         }
       />
+      <JobStatus projectId={p.id} types={["trends.scan"]} />
       {!gsc && !dfs && (
         <div className="notice warn mb">
           Chưa có nguồn trend. Cần một trong hai: Search Console của khách (service account và property trong <Link href={`/p/${p.id}/settings`}>Cài đặt</Link>) hoặc DataForSEO cho Google Trends. <Link href="/setup">Kết nối dữ liệu</Link>
@@ -120,9 +121,6 @@ export default async function TrendsPage({ params, searchParams }: { params: Pro
         )}
       </Card>
 
-      <Card title="Job gần đây" className="mt">
-        <JobList projectId={p.id} types={["trends.scan", "content.brief"]} />
-      </Card>
     </>
   );
 }

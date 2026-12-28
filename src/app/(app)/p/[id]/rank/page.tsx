@@ -5,7 +5,7 @@ import { getProject } from "@/lib/projects";
 import { kpiSnapshot, kpiHistory, trafficSummary } from "@/lib/kpi";
 import { PageHead, Card, Stat, Badge, Empty, NeedsSetup, fmtNum, fmtPct, fmtDate, shortUrl } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
-import { JobList } from "@/components/JobList";
+import { JobStatus } from "@/components/JobList";
 import { KpiChart } from "./KpiChart";
 import { checkNow, syncGoogle } from "./actions";
 
@@ -82,6 +82,7 @@ export default async function RankPage({ params }: { params: Promise<{ id: strin
           </>
         }
       />
+      <JobStatus projectId={p.id} types={["rank.check", "google.sync"]} />
       {!dfs && <div className="mb"><NeedsSetup what="DataForSEO">Đo thứ hạng cần DataForSEO SERP API (khoảng 0,5 USD mỗi tháng cho 200 từ khóa đo tuần).</NeedsSetup></div>}
       {cur.tracked === 0 && (
         <div className="notice mb">
@@ -233,9 +234,6 @@ export default async function RankPage({ params }: { params: Promise<{ id: strin
         )}
       </Card>
 
-      <Card title="Job gần đây" className="mt">
-        <JobList projectId={p.id} types={["rank.check", "google.sync"]} />
-      </Card>
     </>
   );
 }

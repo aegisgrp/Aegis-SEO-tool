@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { explainJobError } from "@/lib/job-errors";
 import { sql, num } from "@/lib/db";
 import { getProject } from "@/lib/projects";
 import { features } from "@/lib/env";
@@ -185,7 +186,7 @@ export default async function BrandPage({ params }: { params: Promise<{ id: stri
         ) : (
           <>
             {!features.scrapecreators && <div className="notice warn mb">Chưa kết nối ScrapeCreators nên tool chưa lấy được số tự động. Vẫn chấm được từ số bạn nhập tay ở Bước 1. Cách kết nối xem ở <Link href="/setup">Kết nối dữ liệu</Link>.</div>}
-            {last?.status === "failed" && <div className="notice bad mb">Lần quét gần nhất lỗi: {last.error}</div>}
+            {last?.status === "failed" && <div className="notice bad mb">Lần quét gần nhất lỗi: {explainJobError(last.error, `/p/${p.id}`).text}</div>}
             <form action={startScan} className="row">
               <input type="hidden" name="pid" value={p.id} />
               <SubmitButton pendingText="Đang xếp hàng...">{scan ? "Quét lại" : "Quét thương hiệu"}</SubmitButton>

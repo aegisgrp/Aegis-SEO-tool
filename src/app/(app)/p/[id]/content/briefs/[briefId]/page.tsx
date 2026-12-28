@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { explainJobError } from "@/lib/job-errors";
 import { notFound } from "next/navigation";
 import { sql } from "@/lib/db";
 import { getProject } from "@/lib/projects";
@@ -35,7 +36,7 @@ export default async function BriefPage({ params, searchParams }: { params: Prom
         sub={<span className="row"><StatusBadge status={b.status} />{c && <Badge>{c.generated_by === "claude" ? "Soạn bởi AI" : "Soạn theo mẫu"}</Badge>}{b.approved_by && <span className="small muted">Lead duyệt: {b.approved_by}</span>}</span>}
       />
       {err === "name" && <div className="notice bad mb">Nhập tên người duyệt.</div>}
-      {b.error && <div className="notice bad mb">Lỗi khi tạo brief: {b.error}</div>}
+      {b.error && <div className="notice bad mb">Lỗi khi tạo brief: {explainJobError(b.error, `/p/${p.id}`).text}</div>}
       {generating && <div className="notice mb">Đang tạo brief: {job?.progress ?? "chờ worker"}. Trang tự làm mới.</div>}
 
       {c && (

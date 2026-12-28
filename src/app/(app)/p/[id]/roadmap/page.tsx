@@ -73,7 +73,7 @@ export default async function Roadmap({ params, searchParams }: { params: Promis
         sub="Mọi việc nên làm, xếp theo mức tác động và công sức, chia thành chặng 30, 60, 90 ngày. Bấm vào một việc để xem lý do, bằng chứng, các bước và cách nghiệm thu."
         actions={
           <>
-            <Link className="btn primary" href={`/p/${p.id}/improve`}>File sửa web gửi khách</Link>
+            <Link className="btn" href={`/p/${p.id}/improve`}>File sửa web gửi khách</Link>
             <form action={rebuildPhases} className="inline-form">
               <input type="hidden" name="projectId" value={p.id} />
               <SubmitButton className="btn">Xếp lại chặng</SubmitButton>

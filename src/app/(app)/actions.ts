@@ -116,4 +116,5 @@ export async function retryJob(fd: FormData) {
   const id = Number(fd.get("jobId"));
   await sql`update jobs set status = 'queued', error = null, progress = 'Chạy lại', run_after = now() where id = ${id} and status = 'failed'`;
   revalidatePath("/jobs");
+  revalidatePath("/p/[id]/log", "page");
 }

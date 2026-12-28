@@ -2,7 +2,7 @@
 // Nhờ đó trợ lý trả lời theo đúng tình trạng thật thay vì hướng dẫn chung chung.
 import { sql, num } from "../db";
 import { features } from "../env";
-import { MENU, COMMON_MENU, ADMIN_MENU } from "../menu";
+import { COMMON_MENU, ADMIN_MENU, pageOf } from "../menu";
 import { nextSteps } from "../next-steps";
 import type { Project } from "../projects";
 
@@ -14,10 +14,8 @@ export function pageLabel(path: string): string {
   const m = path.match(/^\/p\/\d+(\/[a-z-]+)?/);
   if (m) {
     const sub = m[1] ?? "";
-    if (sub === "/google") return "Kết nối Google";
     if (sub === "/improve") return "File sửa web gửi khách";
-    for (const g of MENU) for (const i of g.items) if (i.path === sub) return i.label;
-    return "một trang của project";
+    return pageOf(sub)?.label ?? "một trang của project";
   }
   if (path.startsWith("/projects/new")) return "Tạo project";
   const flat = [...ADMIN_MENU, ...COMMON_MENU].sort((a, b) => b.path.length - a.path.length);

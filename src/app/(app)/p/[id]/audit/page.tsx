@@ -5,7 +5,7 @@ import { CHECK_MAP } from "@/lib/checks/registry";
 import { GROUPS, type Group } from "@/lib/checks/types";
 import { scoreBand } from "@/lib/checks/engine";
 import { PageHead, Card, Stat, Bar, Badge, ScoreBadge, SeverityBadge, StatusBadge, Empty, fmtDate, fmtNum } from "@/components/ui";
-import { JobList } from "@/components/JobList";
+import { JobStatus } from "@/components/JobList";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { SubmitButton } from "@/components/SubmitButton";
 import { runAudit } from "../../../actions";
@@ -37,7 +37,7 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
     <>
       <AutoRefresh active={active} />
       <PageHead
-        title="Site Audit"
+        title="Website"
         sub={`${p.domain} · tối đa ${p.max_pages} trang · ${p.device === "desktop" ? "desktop" : "mobile"}`}
         actions={
           <>
@@ -50,11 +50,11 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
           </>
         }
       />
+      <JobStatus projectId={p.id} types={["audit.run"]} />
 
       {!run ? (
         <Card>
           <Empty>{active ? "Audit đang chạy, trang sẽ tự cập nhật." : "Chưa có lần quét nào. Bấm Quét lại để bắt đầu."}</Empty>
-          <JobList projectId={p.id} types={["audit.run"]} />
         </Card>
       ) : (
         <div className="stack">
@@ -165,7 +165,7 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
             </Card>
           )}
 
-          <div className="grid grid-2">
+          <div>
             <Card title="Các lần quét">
               <table>
                 <thead><tr><th>#</th><th>Thời gian</th><th>Trạng thái</th><th className="num">Trang</th><th>Điểm</th></tr></thead>
@@ -181,9 +181,6 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
                   ))}
                 </tbody>
               </table>
-            </Card>
-            <Card title="Job audit">
-              <JobList projectId={p.id} types={["audit.run"]} limit={6} />
             </Card>
           </div>
         </div>

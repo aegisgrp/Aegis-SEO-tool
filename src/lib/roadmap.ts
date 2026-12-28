@@ -74,7 +74,7 @@ export function developmentDirection(groups: Record<Group, GroupScore> | null, t
     return { title: "Tối ưu chuyển đổi", detail: "Thứ hạng tốt nhưng đo lường và chuyển đổi yếu. Thêm form, CTA, sự kiện đo lường trên trang dịch vụ.", tone: "warn" };
   const all = Object.values(groups).map((g) => g.score).filter((x): x is number => x != null);
   if (all.length && all.every((x) => x >= 85))
-    return { title: "Mở rộng thị trường hoặc cụm chủ đề mới", detail: "Cả 7 nhóm từ 85 trở lên. Dùng Trend Radar để tìm nhu cầu mới.", tone: "good" };
+    return { title: "Mở rộng thị trường hoặc cụm chủ đề mới", detail: "Cả 7 nhóm từ 85 trở lên. Dùng trang Trend để tìm nhu cầu mới.", tone: "good" };
   const weakest = (Object.entries(groups) as [Group, GroupScore][]).filter(([, g]) => g.score != null).sort((a, b) => a[1].score! - b[1].score!)[0];
   return weakest
     ? { title: `Ưu tiên nhóm ${GROUPS[weakest[0]].label}`, detail: `Đây là nhóm điểm thấp nhất (${weakest[1].score}). Xử lý các đầu việc của nhóm này trong chặng 30 ngày.`, tone: weakest[1].score! < 65 ? "bad" : "warn" }

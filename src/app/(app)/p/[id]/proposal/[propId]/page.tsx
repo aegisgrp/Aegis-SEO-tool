@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { explainJobError } from "@/lib/job-errors";
 import { notFound } from "next/navigation";
 import { sql } from "@/lib/db";
 import { getProject } from "@/lib/projects";
@@ -29,7 +30,7 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
       <>
         <PageHead title={`Proposal #${d.id}`} crumbs={crumbs} />
         <AutoRefresh active={working} />
-        {d.status === "failed" ? <div className="notice bad mb">Không soạn được: {d.error}</div> : <div className="notice mb">Đang soạn proposal: {job?.progress ?? "đang chờ tới lượt"}. Trang tự cập nhật khi xong, thường mất 1 đến 3 phút.</div>}
+        {d.status === "failed" ? <div className="notice bad mb">Không soạn được: {explainJobError(d.error, `/p/${p.id}`).text}</div> : <div className="notice mb">Đang soạn proposal: {job?.progress ?? "đang chờ tới lượt"}. Trang tự cập nhật khi xong, thường mất 1 đến 3 phút.</div>}
         <form action={deleteProposal}><input type="hidden" name="pid" value={p.id} /><input type="hidden" name="propId" value={d.id} /><SubmitButton className="btn" confirm="Xóa bản này?">Xóa</SubmitButton></form>
       </>
     );
@@ -59,7 +60,7 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
 
       <Card title="1. Tải về" className="mb">
         {d.status === "failed" ? (
-          <div className="notice bad">Không xuất được file: {d.error}. Bấm "Lưu và xuất lại file" bên dưới để thử lại.</div>
+          <div className="notice bad">Không xuất được file: {explainJobError(d.error, `/p/${p.id}`).text} Bấm "Lưu và xuất lại file" bên dưới để thử lại.</div>
         ) : working ? (
           <div className="notice">Đang xuất file: {job?.progress ?? "đang chờ tới lượt"}. Trang tự cập nhật khi xong.</div>
         ) : (

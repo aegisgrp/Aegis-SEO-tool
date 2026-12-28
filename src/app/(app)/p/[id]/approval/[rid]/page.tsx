@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { explainJobError } from "@/lib/job-errors";
 import { notFound } from "next/navigation";
 import { sql } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -226,7 +227,7 @@ export default async function RoundPage({ params, searchParams }: { params: Prom
       {sp.err === "busy" && <div className="notice warn mb">Đang soạn một đợt khác, chờ xong rồi thử lại.</div>}
       {r.status === "failed" && (
         <div className="notice bad mb">
-          Không soạn được: {r.error}
+          Không soạn được: {explainJobError(r.error, `/p/${p.id}`).text}
           <form action={rebuildRound} className="mt-s"><Hidden pid={p.id} rid={rid} /><SubmitButton className="btn sm">Soạn lại</SubmitButton></form>
         </div>
       )}
@@ -308,7 +309,7 @@ export default async function RoundPage({ params, searchParams }: { params: Prom
               <div className="stack">
                 <p className="small">Chốt ngày {fmtDate(r.locked_at, true)}{r.locked_by ? ` bởi ${r.locked_by}` : ""}. {preview.count} bài vào file content, {web.filter((i) => i.decision === "approve").length} việc vào file dev.</p>
                 {r.export_status === "queued" ? <div className="notice">Đang xuất file: {job?.type === "approval.export" ? job.progress : "đang chờ tới lượt"}.</div>
-                  : r.export_status === "failed" ? <div className="notice bad">Không xuất được: {r.export_error}</div>
+                  : r.export_status === "failed" ? <div className="notice bad">Không xuất được: {explainJobError(r.export_error, `/p/${p.id}`).text}</div>
                   : (
                     <div className="row">
                       {files.has("content_xlsx") && <a className="btn primary" href={`${base}/file/content_xlsx`}>File content (Excel)</a>}

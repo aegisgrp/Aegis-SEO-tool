@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { explainJobError } from "@/lib/job-errors";
 import { sql } from "@/lib/db";
 import { getProject } from "@/lib/projects";
 import { PageHead, Card } from "@/components/ui";
@@ -33,7 +34,7 @@ export default async function FixDocPage({ params, searchParams }: { params: Pro
       />
       <AutoRefresh active={d.status === "queued"} />
       {d.status === "queued" && <div className="notice mb">Đang soạn{job?.progress ? `: ${job.progress}` : ""}. Thường mất 1 đến 3 phút, trang tự cập nhật.</div>}
-      {d.status === "failed" && <div className="notice bad mb">Không tạo được: {d.error}</div>}
+      {d.status === "failed" && <div className="notice bad mb">Không tạo được: {explainJobError(d.error, `/p/${p.id}`).text}</div>}
       {saved && <div className="notice good mb">Đã lưu. Nút sao chép và tải file dùng bản mới nhất.</div>}
       {d.status === "done" && (
         <>

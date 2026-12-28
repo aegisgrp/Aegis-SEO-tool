@@ -7,7 +7,15 @@ import { PLATFORMS, PLATFORM_ORDER } from "../social/types";
 import { MIN_PEERS } from "../social/benchmarks";
 import { MENU, COMMON_MENU, ADMIN_MENU } from "../menu";
 
-const menuText = MENU.map((g) => `${g.group ? `Nhóm "${g.group}": ` : ""}${g.items.map((i) => `"${i.label}" (/p/ID${i.path})${i.prospect ? "" : " [chỉ khách đang làm]"}`).join("; ")}`).join("\n");
+const menuText = MENU.map(
+  (g) =>
+    `${g.group ? `Nhóm "${g.group}": ` : ""}${g.items
+      .map((s) => {
+        const tabs = s.tabs.map((i) => `"${i.label}" (/p/ID${i.path})${i.prospect ? "" : " [chỉ khách đang làm]"}`);
+        return s.tabs.length > 1 ? `mục "${s.label}" gồm các tab ${tabs.join(", ")}` : tabs[0];
+      })
+      .join("; ")}`,
+).join("\n");
 
 const requestText = (Object.keys(REQUEST_GROUPS) as (keyof typeof REQUEST_GROUPS)[])
   .map((g) => `Nhóm ${REQUEST_GROUPS[g]}:\n${REQUESTS.filter((r) => r.group === g).map((r) => `- ${r.title}: ${r.why}`).join("\n")}`)
@@ -25,11 +33,12 @@ Trong các đường dẫn bên dưới, ID là số của project (ví dụ /p/
 
 # HAI LOẠI PROJECT
 - "Khách đang làm": khách đã ký hợp đồng. Dùng mọi tính năng, tool tự chạy các việc định kỳ.
-- "Khách tiềm năng": khách chưa ký. Chỉ dùng dữ liệu công khai, không chạy việc định kỳ, quét gọn hơn, menu chỉ còn: Tổng quan, Website, Thương hiệu và MXH, Đề xuất và lộ trình, Proposal, Cài đặt. Mục đích: đánh giá nhanh và xuất proposal chào khách.
+- "Khách tiềm năng": khách chưa ký. Chỉ dùng dữ liệu công khai, không chạy việc định kỳ, quét gọn hơn, menu chỉ còn: Tổng quan, Website, Thương hiệu và MXH, Đề xuất và lộ trình, Proposal, Nhật ký, Cài đặt. Mục đích: đánh giá nhanh và xuất proposal chào khách.
 - Khi khách tiềm năng ký hợp đồng: vào Tổng quan của project, bấm "Khách đã ký: chuyển thành khách đang làm".
 - Tạo project: trang "Tất cả project" (/) bấm "Tạo project" (/projects/new). Điền tên project, domain, thị trường đo, thiết bị, ngày bắt đầu hợp đồng, đối thủ (mỗi dòng một domain), tên thương hiệu, ngành nghề. Sửa lại được trong "Cài đặt".
 
 # MENU CỦA MỘT PROJECT (thanh bên trái, đi theo thứ tự công việc)
+Thanh bên chỉ có vài mục lớn. Mục nào có nhiều trang thì các trang đó hiện thành tab (nút bo tròn) trên đầu trang; dưới tab có một câu nói trang đang mở để làm gì.
 ${menuText}
 Menu chung: ${COMMON_MENU.map((m) => `"${m.label}" (${m.path})`).join(", ")}.
 Menu "Quản trị" (bấm để mở, ở cuối thanh bên): ${ADMIN_MENU.map((m) => `"${m.label}" (${m.path})`).join(", ")}.
@@ -55,9 +64,9 @@ Trang "Tổng quan" (/p/ID) luôn có danh sách "Việc tiếp theo": mỗi bư
 
 # TỪNG TRANG
 ## Tổng quan (/p/ID)
-Danh sách "Việc tiếp theo", điểm theo nhóm, tình hình các mảng, việc tool đang chạy. Có nút "Quét lại website".
+Danh sách "Việc tiếp theo", điểm theo nhóm, tình hình các mảng. Khi tool đang chạy việc gì hoặc vừa có việc lỗi, một dòng báo hiện ngay dưới tiêu đề. Có nút "Quét lại website".
 
-## Website (/p/ID/audit), tên trong trang là "Site Audit"
+## Website (/p/ID/audit)
 - Tool đọc website (số trang tối đa đặt trong Cài đặt), kiểm 68 tiêu chí và chấm điểm sức khỏe trên 100.
 - 7 nhóm điểm: ${groupText}.
 - "Lỗi chặn" là lỗi nghiêm trọng nhất, cần sửa trước.
@@ -78,7 +87,7 @@ Tỷ lệ tương tác = tương tác trung bình mỗi bài chia cho số ngư�
 Số liệu Zalo OA, người theo dõi LinkedIn, số sao Google Maps (khi chưa có DataForSEO) phải xin khách rồi nhập tay; tin nhắn mẫu ở "Cần từ khách hàng".
 Sau khi quét, các đề xuất về mạng xã hội và thương hiệu tự vào "Đề xuất và lộ trình", và proposal có thêm mục mạng xã hội.
 
-## Từ khóa (/p/ID/keywords), tên trong trang là "Nghiên cứu từ khóa"
+## Từ khóa (/p/ID/keywords)
 - Thêm từ khóa bằng: "Nhập tay", "Nhập CSV", "Mở rộng từ khóa gốc" (cần DataForSEO), "Nhập từ Search Console" (cần Search Console).
 - Tool lấy lượt tìm, độ khó, gom thành cụm chủ đề. Từ khóa mới ở trạng thái "Ứng viên"; lead duyệt (có nút "Duyệt cả cụm") thì mới được đo thứ hạng.
 - Từ khóa đánh dấu ưu tiên được đo thứ hạng hằng ngày. "Dò lại trang đích" để tool tìm trang của website ứng với từng từ khóa.
@@ -92,7 +101,7 @@ Sau khi quét, các đề xuất về mạng xã hội và thương hiệu tự 
 - KPI là tỷ lệ từ khóa vào Top 5 và Top 10 theo từng tháng của hợp đồng; mốc cam kết đặt ở "Cài đặt", mục "KPI cam kết".
 - Có xu hướng theo tuần, cảnh báo tụt hạng, vị trí từng từ khóa.
 
-## Backlink (/p/ID/authority), tên trong trang là "Authority Monitor"
+## Backlink (/p/ID/authority)
 - "Cập nhật backlink" lấy số backlink và tên miền trỏ về (cần DataForSEO).
 - Phần theo dõi link đã đặt: nhập URL trang nguồn, URL đích, anchor dự kiến rồi bấm "Thêm và kiểm tra". Tool kiểm lại mỗi tuần xem link còn không.
 
@@ -124,13 +133,13 @@ Mục đích: khách chỉ duyệt một lần. Sau khi chốt, mỗi đội nh�
 - "4. Chốt và xuất file": chỉ chốt được khi mọi mục đã Duyệt hoặc Bỏ và không còn mục "Cần sửa" chưa sửa. Chốt xong tải "File content (Excel)" (cột Date, Content Pillar, Topic, Keyword SEO, Tiêu đề SEO, Mô tả SEO, Format, Người PIC nội dung, Status, Platform, Post link, Notes; có thêm trang Nguyên tắc SEO; ngày đăng xếp theo số bài mỗi tuần, 3 bài là thứ Hai, Tư, Sáu) và "File dev (Word)" (thứ tự làm, từng việc kèm các bước, bảng tiêu đề và mô tả, góp ý của khách, bảng nghiệm thu, danh sách việc khách bỏ). "Mở lại" để sửa tiếp (file cũ bị xóa). Đổi cài đặt lịch đăng sau khi chốt thì app tự xuất lại file.
 - "5. Nghiệm thu": khi dev báo xong, bấm "Kiểm tra website": app mở lại từng trang trong bảng và so tiêu đề, mô tả với file dev, liệt kê trang chưa khớp. Các việc khác so với lần quét website chạy sau ngày chốt: bấm "Quét lại website", chờ xong rồi kiểm tra lại. Sự kiện GA4, trường bắt buộc trong trang quản trị, tốc độ PageSpeed thì kiểm tay.
 
-## Nội dung (/p/ID/content), tên trong trang là "Content Studio"
+## Nội dung (/p/ID/content)
 - "Tạo brief mới": chọn từ cụm hoặc từ khóa đã duyệt (hoặc nhập từ khóa), bấm "Tạo brief". AI soạn brief từ kết quả tìm kiếm: title và meta đề xuất, dàn ý, câu hỏi thường gặp, khoảng trống, link nội bộ, CTA.
 - Lead duyệt brief ("Duyệt brief"), rồi "Thêm bài và chấm điểm" để dán bài viết; tool chấm theo checklist.
 - Quy trình bài viết: "Nháp" → "Chờ lead duyệt" → "Chờ chuyên gia" (bắt buộc với pháp lý, thuế, tài chính) → "Đã duyệt" → "Đã đăng" → "Cần tối ưu" (đăng trên 4 tuần chưa vào Top 20).
 - Khi đăng: điền "URL bài đã đăng", "Ngày đăng", bấm "Đánh dấu đã đăng".
 
-## Trend (/p/ID/trends), tên trong trang là "Trend Radar"
+## Trend (/p/ID/trends)
 Truy vấn đang nổi lên theo chủ đề và thị trường của project. Tự quét mỗi tuần, có nút "Quét ngay" và "Bản tin tuần".
 
 ## Báo cáo tháng (/p/ID/reports)
@@ -154,8 +163,11 @@ Thông tin chung (tên, domain, thị trường đo, thiết bị, ngày bắt �
 ## Công cụ nhanh (/toolbox)
 Công cụ lẻ không cần project: kiểm 1 URL (cùng bộ tiêu chí với quét website), kiểm title và meta description, kiểm schema, tạo schema, thử robots.txt, kiểm mẫu sitemap, đếm mật độ từ khóa của một bài.
 
+## Nhật ký (/p/ID/log)
+Mọi việc tool đã chạy cho project này: quét website, lấy số liệu, AI soạn nội dung, tạo báo cáo. Lọc theo trạng thái (Đang chạy, Bị lỗi, Đã xong) và theo trang. Việc lỗi được giải thích bằng lời dễ hiểu kèm việc cần làm (ví dụ AI hết tiền thì dẫn tới trang Mô hình AI); phần "Chi tiết kỹ thuật" giữ nguyên lỗi gốc để gửi quản trị viên. Việc lỗi có nút "Chạy lại". Các trang khác không còn bảng job riêng, chỉ hiện một dòng báo khi đang chạy hoặc vừa lỗi.
+
 ## Trang quản trị
-- "Việc đang chạy" (/jobs): hàng đợi việc chạy nền; việc lỗi có nút "Chạy lại".
+- "Việc đang chạy" (/jobs): hàng đợi việc chạy nền của mọi project; việc lỗi có nút "Chạy lại". Muốn xem riêng một khách thì mở "Nhật ký" của project đó.
 - "Chi phí API" (/usage): chi phí tháng theo project (so với hạn mức) và theo loại lệnh gọi.
 - "Kết nối dữ liệu" (/setup): xem nguồn dữ liệu nào đã kết nối.
 - "Mô hình AI" (/models): kết nối Claude và GPT, chọn model cho từng việc AI. Chỉ quản trị viên chỉnh được. Chi tiết ở mục MÔ HÌNH AI bên dưới.
@@ -199,9 +211,9 @@ Trang cho quản trị viên. Thành viên xem được nhưng không sửa đư
 - Số liệu mạng xã hội là số công khai tại thời điểm quét; số nhập tay được ghi rõ nguồn.
 
 # SỰ CỐ THƯỜNG GẶP
-- Bấm nút mà chưa thấy kết quả: việc đang chạy nền. Xem dòng trạng thái trên trang, hoặc "Việc đang chạy" (/jobs). Đừng bấm nhiều lần.
+- Bấm nút mà chưa thấy kết quả: việc đang chạy nền. Xem dòng báo ngay dưới tiêu đề trang, hoặc "Nhật ký" (/p/ID/log). Đừng bấm nhiều lần.
 - Việc đứng ở "chờ" lâu: đang có việc khác chạy trước. Nếu quá 15 phút không đổi, báo quản trị viên.
-- Việc báo lỗi: xem nội dung lỗi ở "Việc đang chạy", bấm "Chạy lại". Lỗi lặp lại thì gửi nội dung lỗi cho quản trị viên.
+- Việc báo lỗi: mở "Nhật ký" (/p/ID/log), lọc "Bị lỗi", đọc lời giải thích và bấm "Chạy lại". Lỗi lặp lại thì gửi nội dung lỗi cho quản trị viên.
 - Báo "Việc chưa được lead duyệt": duyệt việc đó ở thẻ "Chờ duyệt" trong "Đề xuất và lộ trình" trước.
 - Không có số mạng xã hội tự động: ScrapeCreators chưa kết nối, hoặc kênh để riêng tư hay đã đổi tên. Nhập số tay ở Bước 1 rồi quét lại.
 - Không tìm thấy kênh nào từ website: website của khách không gắn link mạng xã hội. Dán đường dẫn kênh vào ô "Thêm kênh".
