@@ -29,8 +29,10 @@ export async function importCsv(fd: FormData) {
 
 export async function bulkKeywords(fd: FormData) {
   const pid = Number(fd.get("projectId"));
-  const ids = fd.getAll("ids").map(Number).filter(Number.isInteger);
-  const op = String(fd.get("op"));
+  // Nút trên từng dòng gửi "one" = "thao_tác:id"; nút cho nhiều dòng gửi "op" kèm các ô đã chọn
+  const one = String(fd.get("one") ?? "").match(/^(approve|reject|candidate):(\d+)$/);
+  const ids = one ? [Number(one[2])] : fd.getAll("ids").map(Number).filter(Number.isInteger);
+  const op = one ? one[1] : String(fd.get("op"));
   if (ids.length) {
     if (op === "approve") await sql`update keywords set status = 'approved' where project_id = ${pid} and id = any(${ids}::int[])`;
     if (op === "reject") await sql`update keywords set status = 'rejected', is_priority = false where project_id = ${pid} and id = any(${ids}::int[])`;
@@ -38,7 +40,7 @@ export async function bulkKeywords(fd: FormData) {
     if (op === "priority") await sql`update keywords set is_priority = true where project_id = ${pid} and id = any(${ids}::int[])`;
     if (op === "unpriority") await sql`update keywords set is_priority = false where project_id = ${pid} and id = any(${ids}::int[])`;
     if (op === "delete") await sql`delete from keywords where project_id = ${pid} and id = any(${ids}::int[])`;
-    if (op === "approve" || op === "reject") await syncClusterTasks(pid);
+    if (op === "approve" || op === "reject" || op === "candidate" || op === "delete") await syncClusterTasks(pid);
   }
   revalidatePath(path(pid));
 }

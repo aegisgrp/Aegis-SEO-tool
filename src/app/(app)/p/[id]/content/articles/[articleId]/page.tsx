@@ -51,7 +51,7 @@ export default async function ArticlePage({ params, searchParams }: { params: Pr
     <>
       <PageHead
         title={a.title ?? a.keyword}
-        crumbs={[{ href: `/p/${p.id}/content`, label: "Content Studio" }, ...(a.brief_id ? [{ href: `/p/${p.id}/content/briefs/${a.brief_id}`, label: "Brief" }] : [])]}
+        crumbs={[{ href: `/p/${p.id}/content`, label: "Nội dung" }, ...(a.brief_id ? [{ href: `/p/${p.id}/content/briefs/${a.brief_id}`, label: "Brief" }] : [])]}
         sub={<span className="row"><StatusBadge status={a.status} /><span className="small muted">Từ khóa: {a.keyword}</span>{a.writer && <span className="small muted">· Người viết: {a.writer}</span>}</span>}
       />
       {err && <div className="notice bad mb">{ERR[err] ?? err}</div>}

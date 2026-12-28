@@ -4,6 +4,7 @@ import { features } from "@/lib/env";
 import { getProject } from "@/lib/projects";
 import { PageHead, Card, Stat, Badge, StatusBadge, Empty, NeedsSetup, fmtNum, shortUrl } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
+import { CheckAll } from "@/components/CheckAll";
 import { JobStatus } from "@/components/JobList";
 import { STAGE_LABEL, INTENT_LABEL, PAGE_TYPE_LABEL, type Stage, type Intent, type PageType } from "@/lib/keywords/classify";
 import { addKeywords, importCsv, bulkKeywords, startJob, updateCluster, detectLandingAction, approveCluster } from "./actions";
@@ -12,7 +13,7 @@ import { loadServices, BUYER_LABEL, USAGE_LABEL, FIT_LABEL, type Buyer, type Usa
 
 const SOURCE_LABEL: Record<string, string> = { manual: "Nhập tay", csv: "CSV", gsc: "Search Console / site", competitor: "Đối thủ", related: "Gợi ý liên quan", trend: "Trend" };
 
-type SP = { tab?: string; status?: string; cluster?: string; intent?: string; stage?: string; source?: string; q?: string; usage?: string; buyer?: string; service?: string };
+type SP = { tab?: string; status?: string; cluster?: string; intent?: string; stage?: string; source?: string; q?: string; usage?: string; buyer?: string; service?: string; page?: string; cols?: string };
 
 export default async function KeywordsPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<SP> }) {
   const { id } = await params;
@@ -40,10 +41,10 @@ export default async function KeywordsPage({ params, searchParams }: { params: P
         sub={`${p.domain} · đo tại ${p.country}, ${p.language_code}, ${p.device}`}
         actions={
           <>
-            <JobButton pid={p.id} type="keywords.qualify" label="Lọc theo dịch vụ" disabled={!ai} why="Cần kết nối AI ở trang Mô hình AI" />
-            <JobButton pid={p.id} type="keywords.expand" label="Mở rộng từ khóa" disabled={!dfs} />
-            <JobButton pid={p.id} type="keywords.metrics" label="Lấy số liệu" disabled={!dfs} />
-            <JobButton pid={p.id} type="keywords.cluster" label={dfs ? "Gom cụm theo SERP" : "Gom cụm (theo từ ngữ)"} primary />
+            <JobButton pid={p.id} type="keywords.qualify" label="Lọc theo dịch vụ" disabled={!ai} why="Cần kết nối AI ở trang Mô hình AI" hint="AI bỏ từ không đúng dịch vụ của khách và gợi ý từ nên dùng" />
+            <JobButton pid={p.id} type="keywords.expand" label="Tìm thêm từ khóa" disabled={!dfs} hint="Lấy thêm từ liên quan, từ đối thủ đang có và từ Search Console" />
+            <JobButton pid={p.id} type="keywords.metrics" label="Lấy lượt tìm, độ khó" disabled={!dfs} hint="Cập nhật lượt tìm mỗi tháng và độ khó cho các từ còn thiếu" />
+            <JobButton pid={p.id} type="keywords.cluster" label="Gom cụm" hint={dfs ? "Gom các từ có cùng kết quả Google vào một cụm, mỗi cụm một trang" : "Gom các từ gần nghĩa vào một cụm, mỗi cụm một trang"} />
           </>
         }
       />
@@ -64,7 +65,7 @@ export default async function KeywordsPage({ params, searchParams }: { params: P
 
       <ServicesCard pid={p.id} services={services} ai={ai} />
       <div className="tabs">
-        <Link href={base} className={tab === "list" ? "active" : ""}>Danh sách</Link>
+        <Link href={base} className={tab === "list" ? "active" : ""}>Duyệt từ khóa</Link>
         <Link href={`${base}?tab=clusters`} className={tab === "clusters" ? "active" : ""}>Cụm và trang đích</Link>
         <Link href={`${base}?tab=plan`} className={tab === "plan" ? "active" : ""}>Kế hoạch</Link>
         <Link href={`${base}?tab=add`} className={tab === "add" ? "active" : ""}>Thêm từ khóa</Link>
@@ -79,9 +80,9 @@ export default async function KeywordsPage({ params, searchParams }: { params: P
   );
 }
 
-function JobButton({ pid, type, label, disabled, primary, why }: { pid: number; type: string; label: string; disabled?: boolean; primary?: boolean; why?: string }) {
+function JobButton({ pid, type, label, disabled, primary, why, hint }: { pid: number; type: string; label: string; disabled?: boolean; primary?: boolean; why?: string; hint?: string }) {
   return (
-    <form action={startJob} className="inline-form">
+    <form action={startJob} className="inline-form" title={hint}>
       <input type="hidden" name="projectId" value={pid} />
       <input type="hidden" name="type" value={type} />
       {disabled ? (
@@ -93,14 +94,28 @@ function JobButton({ pid, type, label, disabled, primary, why }: { pid: number; 
   );
 }
 
+const PER = 50;
+const STATUS_TABS = [
+  { key: "candidate", label: "Chờ duyệt" },
+  { key: "approved", label: "Đã duyệt" },
+  { key: "rejected", label: "Đã bỏ" },
+  { key: "all", label: "Tất cả" },
+] as const;
+
 async function KeywordList({ pid, sp, services }: { pid: number; sp: SP; services: string[] }) {
-  const status = sp.status ?? "";
+  const [cnt] = await sql`
+    select count(*) filter (where status = 'candidate')::int as candidate, count(*) filter (where status = 'approved')::int as approved,
+      count(*) filter (where status = 'rejected')::int as rejected, count(*)::int as "all"
+    from keywords where project_id = ${pid}`;
+  // Mặc định mở danh sách còn việc phải làm: từ chờ duyệt; hết thì xem từ đã duyệt
+  const status = STATUS_TABS.some((s) => s.key === sp.status) ? sp.status! : cnt.candidate ? "candidate" : "approved";
   const clusterId = sp.cluster ? Number(sp.cluster) : null;
   const q = (sp.q ?? "").trim().toLowerCase();
-  const rows = await sql`
-    select k.*, c.name as cluster_name from keywords k left join clusters c on c.id = k.cluster_id
+  const page = Math.max(1, Number(sp.page) || 1);
+  const full = sp.cols === "all";
+  const where = sql`
     where k.project_id = ${pid}
-      ${status ? sql`and k.status = ${status}` : sql`and k.status <> 'rejected'`}
+      ${status === "all" ? sql`` : sql`and k.status = ${status}`}
       ${clusterId ? sql`and k.cluster_id = ${clusterId}` : sql``}
       ${sp.intent ? sql`and k.intent = ${sp.intent}` : sql``}
       ${sp.stage ? sql`and k.stage = ${sp.stage}` : sql``}
@@ -108,78 +123,107 @@ async function KeywordList({ pid, sp, services }: { pid: number; sp: SP; service
       ${sp.usage ? (sp.usage === "none" ? sql`and k.usage is null` : sql`and k.usage = ${sp.usage}`) : sql``}
       ${sp.buyer ? sql`and k.buyer = ${sp.buyer}` : sql``}
       ${sp.service ? sql`and k.service = ${sp.service}` : sql``}
-      ${q ? sql`and k.keyword like ${"%" + q + "%"}` : sql``}
+      ${q ? sql`and k.keyword like ${"%" + q + "%"}` : sql``}`;
+  const [{ n: total }] = await sql`select count(*)::int as n from keywords k ${where}`;
+  const rows = await sql`
+    select k.*, c.name as cluster_name from keywords k left join clusters c on c.id = k.cluster_id
+    ${where}
     order by k.priority_score desc nulls last, k.volume desc nulls last, k.keyword
-    limit 500`;
+    limit ${PER} offset ${(page - 1) * PER}`;
   const clusters = await sql`select id, name from clusters where project_id = ${pid} order by name`;
+  const more = Boolean(sp.cluster || sp.intent || sp.stage || sp.source || sp.buyer);
+  // Giữ bộ lọc khi đổi tab, trang, cột
+  const link = (o: Partial<Record<keyof SP, string | undefined>>) => {
+    const s = new URLSearchParams();
+    const m = { ...sp, tab: "list", status, ...o } as Record<string, string | undefined>;
+    for (const [k, v] of Object.entries(m)) if (v) s.set(k, v);
+    return `?${s}`;
+  };
+  const pages = Math.max(1, Math.ceil(total / PER));
 
   return (
     <Card>
+      <div className="tabs" style={{ marginBottom: 12 }}>
+        {STATUS_TABS.map((s) => (
+          <Link key={s.key} href={link({ status: s.key, page: undefined })} className={status === s.key ? "active" : ""}>{s.label} ({fmtNum(cnt[s.key])})</Link>
+        ))}
+      </div>
       <form method="get" className="row mb">
         <input type="hidden" name="tab" value="list" />
-        <input name="q" defaultValue={sp.q ?? ""} placeholder="Tìm từ khóa" style={{ maxWidth: 200 }} />
-        <select name="status" defaultValue={status} style={{ maxWidth: 150 }}>
-          <option value="">Đang dùng</option>
-          <option value="candidate">Ứng viên</option>
-          <option value="approved">Đã duyệt</option>
-          <option value="rejected">Đã bỏ</option>
-        </select>
-        <select name="cluster" defaultValue={sp.cluster ?? ""} style={{ maxWidth: 200 }}>
-          <option value="">Mọi cụm</option>
-          {clusters.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-        <select name="intent" defaultValue={sp.intent ?? ""} style={{ maxWidth: 140 }}>
-          <option value="">Mọi intent</option>
-          {Object.entries(INTENT_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
-        <select name="stage" defaultValue={sp.stage ?? ""} style={{ maxWidth: 160 }}>
-          <option value="">Mọi giai đoạn</option>
-          {Object.entries(STAGE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
-        <select name="source" defaultValue={sp.source ?? ""} style={{ maxWidth: 170 }}>
-          <option value="">Mọi nguồn</option>
-          {Object.entries(SOURCE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
-        <select name="usage" defaultValue={sp.usage ?? ""} style={{ maxWidth: 160 }}>
-          <option value="">Mọi cách dùng</option>
-          {Object.entries(USAGE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          <option value="none">Chưa chấm</option>
-        </select>
-        <select name="buyer" defaultValue={sp.buyer ?? ""} style={{ maxWidth: 170 }}>
-          <option value="">Mọi nhu cầu</option>
-          {Object.entries(BUYER_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
+        <input type="hidden" name="status" value={status} />
+        {full && <input type="hidden" name="cols" value="all" />}
+        <input name="q" defaultValue={sp.q ?? ""} placeholder="Tìm từ khóa" style={{ maxWidth: 220 }} />
         {services.length > 0 && (
-          <select name="service" defaultValue={sp.service ?? ""} style={{ maxWidth: 200 }}>
+          <select name="service" defaultValue={sp.service ?? ""} style={{ maxWidth: 220 }}>
             <option value="">Mọi dịch vụ</option>
             {services.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
         )}
+        <select name="usage" defaultValue={sp.usage ?? ""} style={{ maxWidth: 170 }}>
+          <option value="">Dùng cho: tất cả</option>
+          {Object.entries(USAGE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          <option value="none">Chưa chấm</option>
+        </select>
+        <details className="filters-more" open={more}>
+          <summary className="small">Lọc thêm</summary>
+          <div className="row mt-s">
+            <select name="cluster" defaultValue={sp.cluster ?? ""} style={{ maxWidth: 200 }}>
+              <option value="">Mọi cụm</option>
+              {clusters.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            <select name="buyer" defaultValue={sp.buyer ?? ""} style={{ maxWidth: 170 }}>
+              <option value="">Mọi nhu cầu</option>
+              {Object.entries(BUYER_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+            <select name="intent" defaultValue={sp.intent ?? ""} style={{ maxWidth: 140 }}>
+              <option value="">Mọi intent</option>
+              {Object.entries(INTENT_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+            <select name="stage" defaultValue={sp.stage ?? ""} style={{ maxWidth: 160 }}>
+              <option value="">Mọi giai đoạn</option>
+              {Object.entries(STAGE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+            <select name="source" defaultValue={sp.source ?? ""} style={{ maxWidth: 170 }}>
+              <option value="">Mọi nguồn</option>
+              {Object.entries(SOURCE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </div>
+        </details>
         <button className="btn">Lọc</button>
+        {(q || sp.service || sp.usage || more) && <Link className="small" href={`?tab=list&status=${status}`}>Bỏ lọc</Link>}
       </form>
 
       {rows.length === 0 ? (
-        <Empty>Chưa có từ khóa nào khớp bộ lọc. Thêm từ khóa ở tab "Thêm từ khóa".</Empty>
+        <Empty>{cnt.all ? "Không có từ khóa nào khớp." : 'Chưa có từ khóa. Thêm ở tab "Thêm từ khóa".'}</Empty>
       ) : (
         <form action={bulkKeywords}>
           <input type="hidden" name="projectId" value={pid} />
           <div className="row mb">
+            <CheckAll name="ids" />
             <span className="small muted">Với các dòng đã chọn:</span>
             <button className="btn sm primary" name="op" value="approve">Duyệt</button>
             <button className="btn sm" name="op" value="reject">Bỏ</button>
-            <button className="btn sm" name="op" value="candidate">Về ứng viên</button>
-            <button className="btn sm" name="op" value="priority">Đo hằng ngày</button>
-            <button className="btn sm" name="op" value="unpriority">Bỏ đo hằng ngày</button>
-            <button className="btn sm danger" name="op" value="delete">Xóa</button>
-            <span className="small faint">{rows.length === 500 ? "Hiển thị 500 dòng đầu" : `${rows.length} dòng`}</span>
+            <details className="inline-more">
+              <summary className="btn sm">Thêm thao tác</summary>
+              <div className="row mt-s">
+                <button className="btn sm" name="op" value="candidate">Đưa về chờ duyệt</button>
+                <button className="btn sm" name="op" value="priority">Đo thứ hạng hằng ngày</button>
+                <button className="btn sm" name="op" value="unpriority">Thôi đo hằng ngày</button>
+                <button className="btn sm danger" name="op" value="delete">Xóa hẳn</button>
+              </div>
+            </details>
+            <span className="small faint" style={{ marginLeft: "auto" }}>
+              {fmtNum(total)} từ · <Link href={link({ cols: full ? undefined : "all" })}>{full ? "Ẩn bớt cột" : "Hiện đủ cột"}</Link>
+            </span>
           </div>
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th></th><th>Từ khóa</th><th className="num">Volume</th><th className="num">Độ khó</th><th className="num">CPC</th>
-                  <th>Dịch vụ</th><th>Nhu cầu</th><th>Dùng cho</th>
-                  <th>Intent</th><th>Giai đoạn</th><th>Cụm</th><th>Nguồn</th><th className="num">Ưu tiên</th><th>Trạng thái</th>
+                  <th></th><th>Từ khóa</th><th className="num" title="Số lượt tìm trên Google mỗi tháng">Lượt tìm/tháng</th><th className="num" title="0 đến 100, càng cao càng khó lên top">Độ khó</th>
+                  <th>Dịch vụ</th><th>Dùng cho</th>
+                  {full && <><th className="num">CPC</th><th>Nhu cầu</th><th>Intent</th><th>Giai đoạn</th><th>Nguồn</th><th className="num">Điểm ưu tiên</th></>}
+                  <th></th>
                 </tr>
               </thead>
               <tbody>
@@ -187,26 +231,58 @@ async function KeywordList({ pid, sp, services }: { pid: number; sp: SP; service
                   <tr key={k.id}>
                     <td><input type="checkbox" name="ids" value={k.id} style={{ width: "auto" }} /></td>
                     <td>
-                      {k.keyword} {k.is_priority && <Badge tone="info">hằng ngày</Badge>}
-                      {k.target_url && <div className="small faint truncate" style={{ maxWidth: 320 }}>{shortUrl(k.target_url)}</div>}
+                      {k.keyword} {k.is_priority && <Badge tone="info">đo hằng ngày</Badge>}
+                      {(() => {
+                        // Cụm chỉ có mỗi từ này thì tên cụm trùng từ khóa, không cần nhắc lại
+                        const cl = k.cluster_name && k.cluster_name !== k.keyword ? k.cluster_name : null;
+                        if (!cl && !k.target_url) return null;
+                        return (
+                          <div className="small faint truncate" style={{ maxWidth: 360 }}>
+                            {cl && <>Cụm <Link href={link({ cluster: String(k.cluster_id), page: undefined })}>{cl}</Link></>}
+                            {cl && k.target_url && " · "}
+                            {k.target_url && shortUrl(k.target_url)}
+                          </div>
+                        );
+                      })()}
                     </td>
                     <td className="num">{fmtNum(k.volume)}</td>
                     <td className="num">{k.difficulty == null ? "–" : fmtNum(k.difficulty)}</td>
-                    <td className="num">{k.cpc == null ? "–" : num(k.cpc).toFixed(2)}</td>
-                    <td className="small">{k.service ?? (k.fit ? <span className="faint">{FIT_LABEL[k.fit as Fit]}</span> : "–")}</td>
-                    <td className="small" title={k.qualify_note ?? ""}>{BUYER_LABEL[k.buyer as Buyer] ?? "–"}</td>
-                    <td className="small">{USAGE_LABEL[k.usage as Usage] ?? "–"}</td>
-                    <td className="small">{INTENT_LABEL[k.intent as Intent] ?? "–"}</td>
-                    <td className="small">{STAGE_LABEL[k.stage as Stage] ?? "–"}</td>
-                    <td className="small">{k.cluster_name ? <Link href={`?tab=list&cluster=${k.cluster_id}`}>{k.cluster_name}</Link> : "–"}</td>
-                    <td className="small faint">{SOURCE_LABEL[k.source] ?? k.source}</td>
-                    <td className="num">{fmtNum(k.priority_score)}</td>
-                    <td><StatusBadge status={k.status} /></td>
+                    <td className="small" style={{ maxWidth: 200 }}>{k.service ?? (k.fit ? <span className="faint">{FIT_LABEL[k.fit as Fit]}</span> : "–")}</td>
+                    <td className="small" title={k.qualify_note ?? ""}>{USAGE_LABEL[k.usage as Usage] ?? "–"}</td>
+                    {full && (
+                      <>
+                        <td className="num">{k.cpc == null ? "–" : num(k.cpc).toFixed(2)}</td>
+                        <td className="small">{BUYER_LABEL[k.buyer as Buyer] ?? "–"}</td>
+                        <td className="small">{INTENT_LABEL[k.intent as Intent] ?? "–"}</td>
+                        <td className="small">{STAGE_LABEL[k.stage as Stage] ?? "–"}</td>
+                        <td className="small faint">{SOURCE_LABEL[k.source] ?? k.source}</td>
+                        <td className="num">{fmtNum(k.priority_score)}</td>
+                      </>
+                    )}
+                    <td className="nowrap right">
+                      {k.status === "candidate" ? (
+                        <>
+                          <button className="btn sm primary" name="one" value={`approve:${k.id}`}>Duyệt</button>{" "}
+                          <button className="btn sm" name="one" value={`reject:${k.id}`}>Bỏ</button>
+                        </>
+                      ) : k.status === "approved" ? (
+                        <><StatusBadge status="approved" /> <button className="btn sm" name="one" value={`candidate:${k.id}`} title="Đưa về chờ duyệt">Hoàn tác</button></>
+                      ) : (
+                        <><StatusBadge status={k.status} /> <button className="btn sm" name="one" value={`candidate:${k.id}`} title="Đưa về chờ duyệt">Khôi phục</button></>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          {pages > 1 && (
+            <div className="row mt">
+              {page > 1 && <Link className="btn sm" href={link({ page: String(page - 1) })}>Trang trước</Link>}
+              <span className="small muted">Trang {page}/{pages}</span>
+              {page < pages && <Link className="btn sm" href={link({ page: String(page + 1) })}>Trang sau</Link>}
+            </div>
+          )}
         </form>
       )}
     </Card>

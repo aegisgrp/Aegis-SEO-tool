@@ -512,7 +512,7 @@ export const CHECKS: CheckDef[] = [
     id: "cluster_no_landing", group: "content", severity: "warning", effort: "L", scope: "site", needs: "keywords",
     title: "Cụm từ khóa chưa có trang đích",
     why: "Không có trang nhắm tới cụm từ khóa thì không thể xếp hạng cho cụm đó.",
-    fix: "Tạo trang hoặc bài viết cho từng cụm còn trống trong Content Studio, ưu tiên cụm gần quyết định mua.",
+    fix: "Tạo trang hoặc bài viết cho từng cụm còn trống ở trang Nội dung, ưu tiên cụm gần quyết định mua.",
     test: (ctx) => {
       if (!ctx.clusters.length) return null;
       const missing = ctx.clusters.filter((c) => !c.landing_exists);

@@ -190,6 +190,11 @@ table.compact td { padding: 5px 8px; }
 }
 
 /* ---------- Đề xuất chi tiết ---------- */
+.rec-item { display: flex; gap: 12px; align-items: flex-start; border-bottom: 1px solid var(--line-2); padding: 10px 0; }
+.rec-item:first-child { padding-top: 0; }
+.rec-item:last-child { border-bottom: 0; padding-bottom: 0; }
+.rec-item > .rec { flex: 1; min-width: 0; }
+.rec-actions { display: flex; gap: 6px; flex: none; }
 .rec-list > .rec { border-bottom: 1px solid var(--line-2); padding: 10px 0; }
 .rec-list > .rec:first-child { padding-top: 0; }
 .rec-list > .rec:last-child { border-bottom: 0; padding-bottom: 0; }
@@ -248,3 +253,8 @@ label.check input { width: auto; }
 .chips a { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-2); font-size: 13px; }
 .chips a.active { background: var(--ink); border-color: var(--ink); color: #fff; }
 .chips a:hover { text-decoration: none; }
+.filters-more > summary, .inline-more > summary { cursor: pointer; list-style: none; }
+.filters-more > summary::-webkit-details-marker, .inline-more > summary::-webkit-details-marker { display: none; }
+.filters-more > summary { padding: 6px 10px; border: 1px dashed var(--line); border-radius: 7px; color: var(--ink-2); }
+.inline-more { position: relative; }
+.inline-more[open] > .row { position: absolute; z-index: 5; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px; box-shadow: 0 6px 20px rgba(0,0,0,0.08); white-space: nowrap; }

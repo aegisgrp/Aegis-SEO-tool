@@ -170,8 +170,13 @@ export async function syncClusterTasks(projectId: number) {
   for (const c of clusters) {
     const ref = `cluster:${c.id}`;
     const relevant = anyApproved ? c.approved > 0 : true;
-    if (c.landing_exists || !relevant) {
+    if (c.landing_exists) {
       await sql`update tasks set status = 'done', updated_at = now() where project_id = ${projectId} and source = 'keyword' and source_ref = ${ref} and status not in ('done','rejected')`;
+      continue;
+    }
+    if (!relevant) {
+      // Cụm không còn từ nào được duyệt: bỏ đề xuất tạo trang chưa ai duyệt; việc đã duyệt hoặc đang làm thì giữ để người làm tự quyết
+      await sql`delete from tasks where project_id = ${projectId} and source = 'keyword' and source_ref = ${ref} and status = 'proposed'`;
       continue;
     }
     const effort = c.page_type === "service" || c.page_type === "industry" ? "L" : "M";
@@ -181,7 +186,7 @@ export async function syncClusterTasks(projectId: number) {
       source: "keyword",
       ref,
       title: `Tạo trang cho cụm "${c.name}"`,
-      description: `Cụm có ${c.n} từ khóa, tổng volume ${c.vol}. Loại trang đề xuất: ${c.page_type ?? "chưa xác định"}. Tạo brief trong Content Studio.`,
+      description: `Cụm có ${c.n} từ khóa, tổng volume ${c.vol}. Loại trang đề xuất: ${c.page_type ?? "chưa xác định"}. Tạo brief ở trang Nội dung.`,
       pillar: "content",
       kind: "opportunity",
       impact,

@@ -8,8 +8,29 @@ import { saveServices } from "./actions";
 
 export function ServicesCard({ pid, services, ai }: { pid: number; services: Services | null; ai: boolean }) {
   const text = (services?.items ?? []).map((s) => (s.url ? `${s.name} | ${s.url}` : s.name)).join("\n");
+  if (services)
+    return (
+      <Card className="mb">
+        <details>
+          <summary className="row between" style={{ cursor: "pointer" }}>
+            <span><strong>Dịch vụ của khách ({services.items.length})</strong> <span className="small muted">· tool chấm từ khóa theo danh sách này. Bấm để xem hoặc sửa.</span></span>
+          </summary>
+          <div className="mt-s">
+            <ServicesBody pid={pid} services={services} text={text} ai={ai} />
+          </div>
+        </details>
+      </Card>
+    );
   return (
     <Card title="Dịch vụ của khách" className="mb">
+      <ServicesBody pid={pid} services={services} text={text} ai={ai} />
+    </Card>
+  );
+}
+
+function ServicesBody({ pid, services, text, ai }: { pid: number; services: Services | null; text: string; ai: boolean }) {
+  return (
+    <>
       {services ? (
         <>
           <p className="small mb">{services.business}</p>
@@ -38,7 +59,7 @@ export function ServicesCard({ pid, services, ai }: { pid: number; services: Ser
           <div className="mt-s"><SubmitButton className="btn sm">Lưu</SubmitButton></div>
         </form>
       </details>
-    </Card>
+    </>
   );
 }
 
